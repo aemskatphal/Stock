@@ -278,7 +278,7 @@ function AppLayout() {
         {/* Footer */}
         <footer className="fixed bottom-0 left-0 right-0 z-20 border-t bg-card/90 backdrop-blur-md text-center py-3 md:ml-[260px]">
           <p className="text-sm font-bold tracking-wide text-foreground">
-            Sadguru Shree Wamanrao Pai Shikshan Sansthas
+            Sadguru Shree Wamanrao Pai Shikshan Sanstha's
           </p>
         </footer>
         {changingPw && <ChangePasswordModal onClose={() => setChangingPw(false)} />}

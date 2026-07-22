@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /auth
+Disallow: /dashboard
+Disallow: /stock
+Disallow: /issue
+Disallow: /history
+Disallow: /requests
+Disallow: /reports
+Disallow: /users
+Disallow: /audit

@@ -456,6 +456,27 @@ export type Database = {
         }
         Relationships: []
       }
+      suppliers: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          org: Database["public"]["Enums"]["org_dept"]
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          org: Database["public"]["Enums"]["org_dept"]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          org?: Database["public"]["Enums"]["org_dept"]
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string

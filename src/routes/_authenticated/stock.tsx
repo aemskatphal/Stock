@@ -444,6 +444,10 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
   const [addingUnit, setAddingUnit] = useState(false);
   const [unitSearch, setUnitSearch] = useState("");
   const [unitOpen, setUnitOpen] = useState(false);
+  const [newSupplier, setNewSupplier] = useState("");
+  const [addingSupplier, setAddingSupplier] = useState(false);
+  const [supplierSearch, setSupplierSearch] = useState("");
+  const [supplierOpen, setSupplierOpen] = useState(false);
   const [billFile, setBillFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -458,6 +462,19 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
 
   const filteredUnits = (units as { id: string; name: string }[]).filter((u) =>
     !unitSearch ? true : u.name.toLowerCase().includes(unitSearch.toLowerCase()),
+  );
+
+  const { data: suppliersList = [] } = useQuery({
+    queryKey: ["suppliers", org],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("suppliers").select("id,name").eq("org", org).order("name");
+      if (error) return [] as { id: string; name: string }[];
+      return data as { id: string; name: string }[];
+    },
+  });
+
+  const filteredSuppliers = (suppliersList as { id: string; name: string }[]).filter((s) =>
+    !supplierSearch ? true : s.name.toLowerCase().includes(supplierSearch.toLowerCase()),
   );
 
   async function addCategory() {
@@ -484,6 +501,20 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
     setNewUnit("");
     setAddingUnit(false);
     qc.invalidateQueries({ queryKey: ["units", org] });
+  }
+
+  async function addSupplier() {
+    const name = newSupplier.trim();
+    if (!name) return;
+    const { error } = await (supabase as any).from("suppliers").insert({ name, org });
+    if (error) return toast.error(error.message);
+    await logAudit("create_supplier", name, { name });
+    toast.success("Supplier added");
+    setF({ ...f, supplier: name });
+    setSupplierSearch(name);
+    setNewSupplier("");
+    setAddingSupplier(false);
+    qc.invalidateQueries({ queryKey: ["suppliers", org] });
   }
 
   async function save(e: React.FormEvent) {
@@ -623,7 +654,43 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
             </div>
             <Lbl t="Quantity *"><input type="number" min={0} step="0.001" required value={f.quantity} onChange={e=>setF({...f, quantity:Number(e.target.value)})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
           </div>
-          <Lbl t="Supplier name"><input value={f.supplier} onChange={e=>setF({...f, supplier:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
+          <div>
+              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Supplier name</span>
+              <div className="relative mt-1 flex gap-2">
+                <div className="relative flex-1">
+                  <input
+                    value={supplierSearch || f.supplier}
+                    onFocus={() => setSupplierOpen(true)}
+                    onChange={(e) => { setSupplierSearch(e.target.value); setF({ ...f, supplier: "" }); setSupplierOpen(true); }}
+                    onBlur={() => setTimeout(() => setSupplierOpen(false), 150)}
+                    placeholder="Search supplier…"
+                    className="!mt-0 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                  />
+                  {supplierOpen && filteredSuppliers.length > 0 && (
+                    <ul className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-md border bg-card shadow-lg">
+                      {filteredSuppliers.map((s) => (
+                        <li key={s.id}>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => { e.preventDefault(); setF({ ...f, supplier: s.name }); setSupplierSearch(s.name); setSupplierOpen(false); }}
+                            className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
+                          >{s.name}</button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <button type="button" onClick={() => setAddingSupplier((v) => !v)} title="Create new supplier" className="rounded-md border px-2 text-sm">
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+              {addingSupplier && (
+                <div className="mt-2 flex gap-2">
+                  <input value={newSupplier} onChange={(e) => setNewSupplier(e.target.value)} placeholder="New supplier name" className="!mt-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
+                  <button type="button" onClick={addSupplier} className="rounded-md border px-3 text-sm">Add</button>
+                </div>
+              )}
+            </div>
           <div className="grid grid-cols-2 gap-3">
             <Lbl t="Manual date"><input type="date" value={f.manual_date} onChange={e=>setF({...f, manual_date:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
             <Lbl t="Bill number"><input value={f.bill_number} onChange={e=>setF({...f, bill_number:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
@@ -665,6 +732,10 @@ function AddStockDialog({ org, item, onClose }: { org: string; item: any; onClos
   const [unitOpen, setUnitOpen] = useState(false);
   const [addingUnit, setAddingUnit] = useState(false);
   const [newUnit, setNewUnit] = useState("");
+  const [newSupplier, setNewSupplier] = useState("");
+  const [addingSupplier, setAddingSupplier] = useState(false);
+  const [supplierSearch, setSupplierSearch] = useState(item.supplier ?? "");
+  const [supplierOpen, setSupplierOpen] = useState(false);
 
   const { data: units = [] } = useQuery({
     queryKey: ["units", org],
@@ -677,6 +748,19 @@ function AddStockDialog({ org, item, onClose }: { org: string; item: any; onClos
   const filteredUnits = (units as { id: string; name: string }[]).filter((u) =>
     !unitSearch ? true : u.name.toLowerCase().includes(unitSearch.toLowerCase()),
   );
+
+  const { data: suppliersList = [] } = useQuery({
+    queryKey: ["suppliers", org],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("suppliers").select("id,name").eq("org", org).order("name");
+      if (error) return [] as { id: string; name: string }[];
+      return data as { id: string; name: string }[];
+    },
+  });
+  const filteredSuppliers = (suppliersList as { id: string; name: string }[]).filter((s) =>
+    !supplierSearch ? true : s.name.toLowerCase().includes(supplierSearch.toLowerCase()),
+  );
+
   async function addUnit() {
     const name = newUnit.trim();
     if (!name) return;
@@ -689,6 +773,20 @@ function AddStockDialog({ org, item, onClose }: { org: string; item: any; onClos
     setNewUnit("");
     setAddingUnit(false);
     qc.invalidateQueries({ queryKey: ["units", org] });
+  }
+
+  async function addSupplier() {
+    const name = newSupplier.trim();
+    if (!name) return;
+    const { error } = await (supabase as any).from("suppliers").insert({ name, org });
+    if (error) return toast.error(error.message);
+    await logAudit("create_supplier", name, { name });
+    toast.success("Supplier added");
+    setF({ ...f, supplier: name });
+    setSupplierSearch(name);
+    setNewSupplier("");
+    setAddingSupplier(false);
+    qc.invalidateQueries({ queryKey: ["suppliers", org] });
   }
 
   async function save(e: React.FormEvent) {
@@ -789,7 +887,43 @@ function AddStockDialog({ org, item, onClose }: { org: string; item: any; onClos
             </div>
             <Lbl t="Quantity added *"><input required type="number" min={0} step="0.001" value={f.quantity} onChange={e=>setF({...f, quantity:Number(e.target.value)})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
           </div>
-          <Lbl t="Supplier"><input value={f.supplier} onChange={e=>setF({...f, supplier:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
+          <div>
+              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Supplier</span>
+              <div className="relative mt-1 flex gap-2">
+                <div className="relative flex-1">
+                  <input
+                    value={supplierSearch || f.supplier}
+                    onFocus={() => setSupplierOpen(true)}
+                    onChange={(e) => { setSupplierSearch(e.target.value); setF({ ...f, supplier: "" }); setSupplierOpen(true); }}
+                    onBlur={() => setTimeout(() => setSupplierOpen(false), 150)}
+                    placeholder="Search supplier…"
+                    className="!mt-0 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                  />
+                  {supplierOpen && filteredSuppliers.length > 0 && (
+                    <ul className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-md border bg-card shadow-lg">
+                      {filteredSuppliers.map((s) => (
+                        <li key={s.id}>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => { e.preventDefault(); setF({ ...f, supplier: s.name }); setSupplierSearch(s.name); setSupplierOpen(false); }}
+                            className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
+                          >{s.name}</button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <button type="button" onClick={() => setAddingSupplier((v) => !v)} title="Create new supplier" className="rounded-md border px-2 text-sm">
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+              {addingSupplier && (
+                <div className="mt-2 flex gap-2">
+                  <input value={newSupplier} onChange={(e) => setNewSupplier(e.target.value)} placeholder="New supplier name" className="!mt-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
+                  <button type="button" onClick={addSupplier} className="rounded-md border px-3 text-sm">Add</button>
+                </div>
+              )}
+            </div>
           <div className="grid grid-cols-2 gap-3">
             <Lbl t="Purchase date *"><input required type="date" value={f.purchase_date} onChange={e=>setF({...f, purchase_date:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
             <Lbl t="Purchase price"><input type="number" step="0.01" min={0} value={f.purchase_price} onChange={e=>setF({...f, purchase_price:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>

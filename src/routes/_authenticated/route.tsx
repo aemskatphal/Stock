@@ -7,7 +7,7 @@ import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DepartmentContext, ORG_LIST, ORG_META, type Org, type DeptCtx } from "@/lib/department";
 import { allowedModulesFor, type ModuleKey } from "@/lib/modules";
-import { setAuditOrg, logAudit } from "@/lib/audit";
+import { setAuditOrg, logAudit, scheduleAuditCleanup } from "@/lib/audit";
 import { useIdleLogout } from "@/lib/use-idle-logout";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -48,6 +48,8 @@ function AppLayout() {
   const [changingPw, setChangingPw] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => { setOpen(false); }, [pathname]);
+
+  useEffect(() => { scheduleAuditCleanup(); }, []);
 
   useIdleLogout(() => {
     qc.cancelQueries();

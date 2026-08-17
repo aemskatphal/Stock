@@ -467,10 +467,8 @@ const ACTION_LABEL: Record<string, string> = {
   upload_bill: "Uploaded Bill",
   replace_bill: "Replaced Bill",
   delete_bill: "Deleted Bill",
-  create_category: "Created Category",
   update_category: "Edited Category",
   delete_category: "Deleted Category",
-  create_unit: "Created Unit",
   update_unit: "Edited Unit",
   delete_unit: "Deleted Unit",
   update_supplier: "Updated Supplier",
@@ -480,10 +478,9 @@ const ACTION_LABEL: Record<string, string> = {
   create_request: "Created Request",
   reject_request: "Rejected Request",
   print_report: "Printed Report",
-  export_pdf: "Exported PDF",
-  export_excel: "Exported Excel",
-  login: "Signed In",
-  logout: "Signed Out",
+  create_order: "Created Order",
+  delete_order: "Deleted Order",
+  receive_order: "Received Order",
   create_user: "Created User",
   delete_user: "Deleted User",
   set_role: "Changed Role",
@@ -504,8 +501,9 @@ function moduleFor(a: any): string {
   if (act.includes("item")) return "Stock";
   if (act.includes("category")) return "Categories";
   if (act.includes("unit")) return "Units";
-  if (act === "print_report" || act === "export_pdf" || act === "export_excel") return "Reports";
-  if (act.includes("user") || act === "set_role" || act === "login" || act === "logout") return "Users";
+  if (act === "print_report" || act === "export_pdf" || act === "export_excel" || act === "export_csv") return "Reports";
+  if (act.includes("user") || act === "set_role") return "Users";
+  if (act.includes("order")) return "Orders";
   return "System";
 }
 
@@ -530,6 +528,16 @@ function describeAudit(a: any) {
   return ACTION_LABEL[a.action] ?? a.action;
 }
 
+
+const SKIP_ACTIONS = new Set([
+  "login",
+  "logout",
+  "export_pdf",
+  "export_excel",
+  "export_csv",
+  "create_category",
+  "create_unit",
+]);
 
 function DailyReportSection() {
   const [from, setFrom] = useState<string>(todayIso());
@@ -635,7 +643,7 @@ function DailyReportDialog({ range, onClose }: { range: { from: string; to: stri
   const filtered = useMemo(
     () => userFilter === "all" ? enriched : enriched.filter((r) => r.user_email === userFilter),
     [enriched, userFilter],
-  );
+  ).filter((r) => !SKIP_ACTIONS.has(r.action));
 
   async function printPdf() {
     const headers = ["S.No", "Date & Time", "User", "Item", "Action"];

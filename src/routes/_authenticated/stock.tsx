@@ -725,6 +725,7 @@ function AddStockDialog({ org, item, onClose }: { org: string; item: any; onClos
       });
       if (error) return toast.error(error.message);
       await logAudit("add_stock", item.id, { item_name: item.name, qty: Number(f.quantity), unit: f.unit, supplier: f.supplier, remarks: f.remarks });
+      await logAudit("create_purchase", null, { item_name: item.name, qty: Number(f.quantity), unit: f.unit, supplier: f.supplier });
       toast.success(`Added ${f.quantity} ${f.unit || "units"} to ${item.name}`);
       qc.invalidateQueries({ queryKey: ["items"] });
       qc.invalidateQueries({ queryKey: ["purchases"] });

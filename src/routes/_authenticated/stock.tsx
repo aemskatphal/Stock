@@ -148,6 +148,7 @@ function StockPage() {
       "Minimum",
       "Supplier",
       "Status",
+      "Log Book No.",
       "Last updated",
       "Entry user",
     ];
@@ -159,6 +160,7 @@ function StockPage() {
       i.min_quantity,
       i.supplier || "",
       i.quantity <= i.min_quantity ? "Low Stock" : "OK",
+      i.logbook_number ?? "",
       new Date(i.updated_at).toLocaleDateString(),
       entryUser(i.updated_by || i.created_by),
     ] as (string | number)[]);
@@ -328,6 +330,7 @@ function StockPage() {
               <th className="px-3 py-2 text-right">Min</th>
               <th className="px-3 py-2">Supplier</th>
               <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Log Book No.</th>
               <th className="px-3 py-2">Last updated</th>
               <th className="px-3 py-2 w-32"></th>
             </tr>
@@ -355,6 +358,7 @@ function StockPage() {
                     </span>
                   )}
                 </td>
+                <td className="px-3 py-2 text-muted-foreground">{i.logbook_number ?? "—"}</td>
                 <td className="px-3 py-2 text-muted-foreground text-xs">
                   {new Date(i.updated_at).toLocaleDateString()} ·{" "}
                   {entryUser(i.updated_by || i.created_by)}

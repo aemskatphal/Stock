@@ -437,6 +437,7 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
     description: item?.description ?? "",
     manual_date: item?.manual_date ?? today,
     bill_number: item?.bill_number ?? "",
+    logbook_number: item?.logbook_number ?? "" as string | number,
     purchase_price: "" as string | number,
   });
   const [newCat, setNewCat] = useState("");
@@ -551,6 +552,7 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
         description: f.description || null,
         manual_date: f.manual_date || null,
         bill_number: f.bill_number || null,
+        logbook_number: f.logbook_number === "" ? null : Number(f.logbook_number),
         ...(bill_url ? { bill_url, bill_name } : {}),
       };
       let savedItemId: string | null = item?.id ?? null;
@@ -706,6 +708,7 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
             </label>
           </div>
           <Lbl t="Remarks"><textarea rows={2} value={f.description} onChange={e=>setF({...f, description:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
+          <Lbl t="Log book number"><input type="number" min={0} value={f.logbook_number} onChange={e=>setF({...f, logbook_number:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
 
           <button disabled={busy} className="mt-2 rounded-md bg-primary py-2.5 font-medium text-primary-foreground disabled:opacity-60">{busy ? "Saving…" : "Save"}</button>
         </div>

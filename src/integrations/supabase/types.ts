@@ -78,6 +78,7 @@ export type Database = {
           created_by: string | null
           description: string | null
           id: string
+          logbook_number: number | null
           manual_date: string | null
           min_quantity: number
           name: string
@@ -97,6 +98,7 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           id?: string
+          logbook_number?: number | null
           manual_date?: string | null
           min_quantity?: number
           name: string
@@ -116,6 +118,7 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           id?: string
+          logbook_number?: number | null
           manual_date?: string | null
           min_quantity?: number
           name?: string

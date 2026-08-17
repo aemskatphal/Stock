@@ -629,7 +629,7 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
             <Lbl t="Bill number"><input value={f.bill_number} onChange={e=>setF({...f, bill_number:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
           </div>
           <Lbl t="Minimum stock *"><input type="number" min={0} step="0.001" required value={f.min_quantity} onChange={e=>setF({...f, min_quantity:Number(e.target.value)})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
-          <Lbl t="Purchase price *"><input type="number" step="0.01" min={0} value={f.purchase_price} onChange={e=>setF({...f, purchase_price:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
+          <Lbl t="Purchase price"><input type="number" step="0.01" min={0} value={f.purchase_price} onChange={e=>setF({...f, purchase_price:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
           <div>
             <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Bill upload (PDF, JPG, JPEG, PNG)</span>
             <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-background px-3 py-2 text-sm text-muted-foreground hover:bg-accent/40">

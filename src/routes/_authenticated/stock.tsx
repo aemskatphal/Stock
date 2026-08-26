@@ -45,6 +45,7 @@ function StockPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const deleteItemFn = useServerFn(deleteItemServerFn);
   const [adding, setAdding] = useState(false);
+  const [bulkAdding, setBulkAdding] = useState(false);
   const [stockingItem, setStockingItem] = useState<any | null>(null);
   const [managingCats, setManagingCats] = useState(false);
   const [q, setQ] = useState("");
@@ -315,6 +316,12 @@ function StockPage() {
           >
             <Plus className="h-4 w-4" /> Add item
           </button>
+          <button
+            onClick={() => setBulkAdding(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-primary"
+          >
+            <PackagePlus className="h-4 w-4" /> Bulk add
+          </button>
 
         </div>
       </header>
@@ -418,6 +425,13 @@ function StockPage() {
             setAdding(false);
             setEditing(null);
           }}
+        />
+      )}
+      {bulkAdding && (
+        <BulkItemDialog
+          org={org}
+          categories={categories}
+          onClose={() => setBulkAdding(false)}
         />
       )}
       {stockingItem && <AddStockDialog org={org} item={stockingItem} onClose={() => setStockingItem(null)} />}
@@ -948,6 +962,374 @@ function AddStockDialog({ org, item, onClose }: { org: string; item: any; onClos
 
           <button disabled={busy} className="mt-2 rounded-lg bg-primary py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60">{busy ? "Saving…" : "Add to stock"}</button>
         </div>
+      </form>
+    </div>
+  );
+}
+
+interface BulkItemRow {
+  name: string;
+  quantity: number;
+  purchase_price: string;
+}
+
+function BulkItemDialog({ org, categories, onClose }: { org: string; categories: { id: string; name: string }[]; onClose: () => void }) {
+  const qc = useQueryClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const [category, setCategory] = useState("");
+  const [unit, setUnit] = useState("");
+  const [supplier, setSupplier] = useState("");
+  const [minQuantity, setMinQuantity] = useState(10);
+  const [billNumber, setBillNumber] = useState("");
+  const [logbookNumber, setLogbookNumber] = useState("" as string | number);
+  const [manualDate, setManualDate] = useState(today);
+  const [billFile, setBillFile] = useState<File | null>(null);
+  const [rows, setRows] = useState<BulkItemRow[]>([{ name: "", quantity: 1, purchase_price: "" }]);
+  const [busy, setBusy] = useState(false);
+  const [newCat, setNewCat] = useState("");
+  const [newUnit, setNewUnit] = useState("");
+  const [addingUnit, setAddingUnit] = useState(false);
+  const [unitSearch, setUnitSearch] = useState("");
+  const [unitOpen, setUnitOpen] = useState(false);
+  const [newSupplier, setNewSupplier] = useState("");
+  const [addingSupplier, setAddingSupplier] = useState(false);
+  const [supplierSearch, setSupplierSearch] = useState("");
+  const [supplierOpen, setSupplierOpen] = useState(false);
+
+  const { data: units = [] } = useQuery({
+    queryKey: ["units", org],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("units").select("id,name").eq("org", org).order("name");
+      if (error) throw error;
+      return data as { id: string; name: string }[];
+    },
+  });
+  const filteredUnits = (units as { id: string; name: string }[]).filter((u) =>
+    !unitSearch ? true : u.name.toLowerCase().includes(unitSearch.toLowerCase()),
+  );
+
+  const { data: suppliersList = [] } = useQuery({
+    queryKey: ["suppliers", org],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("suppliers").select("id,name").eq("org", org).order("name");
+      if (error) return [] as { id: string; name: string }[];
+      return data as { id: string; name: string }[];
+    },
+  });
+  const filteredSuppliers = (suppliersList as { id: string; name: string }[]).filter((s) =>
+    !supplierSearch ? true : s.name.toLowerCase().includes(supplierSearch.toLowerCase()),
+  );
+
+  async function addCategory() {
+    const name = newCat.trim();
+    if (!name) return;
+    const { error } = await (supabase as any).from("categories").insert({ name, org });
+    if (error) return toast.error(error.message);
+    await logAudit("create_category", name, { name });
+    toast.success("Category added");
+    setCategory(name);
+    setNewCat("");
+    qc.invalidateQueries({ queryKey: ["categories"] });
+  }
+
+  async function addUnit() {
+    const name = newUnit.trim();
+    if (!name) return;
+    const { error } = await (supabase as any).from("units").insert({ name, org });
+    if (error) return toast.error(error.message);
+    await logAudit("create_unit", name, { name });
+    toast.success("Unit added");
+    setUnit(name);
+    setUnitSearch(name);
+    setNewUnit("");
+    setAddingUnit(false);
+    qc.invalidateQueries({ queryKey: ["units", org] });
+  }
+
+  async function addSupplier() {
+    const name = newSupplier.trim();
+    if (!name) return;
+    const { error } = await (supabase as any).from("suppliers").insert({ name, org });
+    if (error) return toast.error(error.message);
+    await logAudit("create_supplier", name, { name });
+    toast.success("Supplier added");
+    setSupplier(name);
+    setSupplierSearch(name);
+    setNewSupplier("");
+    setAddingSupplier(false);
+    qc.invalidateQueries({ queryKey: ["suppliers", org] });
+  }
+
+  function updateRow(idx: number, field: keyof BulkItemRow, value: any) {
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, [field]: value } : r)));
+  }
+
+  function addRow() {
+    setRows((prev) => [...prev, { name: "", quantity: 1, purchase_price: "" }]);
+  }
+
+  function removeRow(idx: number) {
+    if (rows.length <= 1) return;
+    setRows((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const validRows = rows.filter((r) => r.name.trim());
+    if (validRows.length === 0) { toast.error("Add at least one item"); return; }
+    setBusy(true);
+    try {
+      let bill_url: string | null = null;
+      let bill_name: string | null = null;
+      if (billFile) {
+        const ext = (billFile.name.split(".").pop() || "bin").toLowerCase();
+        const allowed = ["pdf", "jpg", "jpeg", "png"];
+        if (!allowed.includes(ext)) { toast.error("Only PDF, JPG, JPEG or PNG bills allowed"); setBusy(false); return; }
+        const path = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+        const { error: upErr } = await supabase.storage.from("bills").upload(path, billFile, { contentType: billFile.type });
+        if (upErr) { toast.error(upErr.message); setBusy(false); return; }
+        bill_url = path;
+        bill_name = billFile.name;
+      }
+
+      const { data: existingItems = [] } = await (supabase as any)
+        .from("items").select("id,name").eq("org", org);
+      const existingMap = new Map((existingItems as any[]).map((i: any) => [i.name.toLowerCase(), i.id]));
+
+      let created = 0;
+      let addedStock = 0;
+      let skipped = 0;
+
+      for (const row of validRows) {
+        const itemName = row.name.trim();
+        let itemId: string;
+
+        if (existingMap.has(itemName.toLowerCase())) {
+          itemId = existingMap.get(itemName.toLowerCase());
+        } else {
+          const { data: inserted, error: insErr } = await (supabase as any).from("items").insert({
+            org,
+            name: itemName,
+            category: category || null,
+            unit: unit || null,
+            supplier: supplier || null,
+            quantity: 0,
+            min_quantity: minQuantity,
+            manual_date: manualDate || null,
+            bill_number: billNumber || null,
+            logbook_number: logbookNumber === "" ? null : Number(logbookNumber),
+            ...(bill_url ? { bill_url, bill_name } : {}),
+          }).select("id").single();
+          if (insErr) { toast.error(`${itemName}: ${insErr.message}`); continue; }
+          itemId = inserted.id;
+          await logAudit("create_item", itemId, { item_name: itemName, unit, quantity: 0 });
+          existingMap.set(itemName.toLowerCase(), itemId);
+          created++;
+        }
+
+        if (Number(row.quantity) > 0) {
+          const { error: pErr } = await (supabase as any).from("purchases").insert({
+            org,
+            item_id: itemId,
+            quantity: Number(row.quantity),
+            unit: unit || null,
+            supplier: supplier || null,
+            purchase_date: manualDate || today,
+            purchase_price: row.purchase_price === "" ? null : Number(row.purchase_price),
+            bill_number: billNumber || null,
+            bill_url,
+            bill_name,
+            remarks: existingMap.has(itemName.toLowerCase()) ? null : "Bulk add",
+          });
+          if (pErr) { toast.error(`${itemName}: ${pErr.message}`); continue; }
+          await logAudit("add_stock", itemId, { item_name: itemName, qty: Number(row.quantity), unit, supplier, remarks: "Bulk add" });
+          addedStock++;
+        }
+      }
+
+      toast.success(`Done! ${created} new items, ${addedStock} stock entries added`);
+      qc.invalidateQueries({ queryKey: ["items"] });
+      qc.invalidateQueries({ queryKey: ["purchases"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      onClose();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to save items");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 backdrop-blur-sm p-4">
+      <form onSubmit={save} className="w-full max-w-2xl rounded-2xl border bg-card p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-lg font-semibold">Bulk add items</h2>
+          <button type="button" onClick={onClose} className="rounded p-1 hover:bg-accent"><X className="h-4 w-4" /></button>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Lbl t="Category">
+            <select value={category} onChange={e => setCategory(e.target.value)} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2">
+              <option value="">— None —</option>
+              {categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
+            </select>
+          </Lbl>
+          <div>
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Category (new)</span>
+            <div className="mt-1 flex gap-2">
+              <input value={newCat} onChange={e => setNewCat(e.target.value)} placeholder="Create new" className="flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
+              <button type="button" onClick={addCategory} className="rounded-md border px-3 text-sm">Add</button>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_120px]">
+          <div>
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Unit</span>
+            <div className="relative mt-1 flex gap-2">
+              <div className="relative flex-1">
+                <input
+                  value={unitSearch || unit}
+                  onFocus={() => setUnitOpen(true)}
+                  onChange={(e) => { setUnitSearch(e.target.value); setUnit(""); setUnitOpen(true); }}
+                  onBlur={() => setTimeout(() => setUnitOpen(false), 150)}
+                  placeholder="Search unit…"
+                  className="!mt-0 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                />
+                {unitOpen && filteredUnits.length > 0 && (
+                  <ul className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-md border bg-card shadow-lg">
+                    {filteredUnits.map((u) => (
+                      <li key={u.id}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => { e.preventDefault(); setUnit(u.name); setUnitSearch(u.name); setUnitOpen(false); }}
+                          className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
+                        >{u.name}</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <button type="button" onClick={() => setAddingUnit(v => !v)} title="Create new unit" className="rounded-md border px-2 text-sm"><Plus className="h-4 w-4" /></button>
+            </div>
+            {addingUnit && (
+              <div className="mt-2 flex gap-2">
+                <input value={newUnit} onChange={e => setNewUnit(e.target.value)} placeholder="New unit name" className="!mt-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
+                <button type="button" onClick={addUnit} className="rounded-md border px-3 text-sm">Add</button>
+              </div>
+            )}
+          </div>
+          <Lbl t="Min stock">
+            <input type="number" min={0} step="0.001" value={minQuantity} onChange={e => setMinQuantity(Number(e.target.value))} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
+          </Lbl>
+        </div>
+
+        <div className="mt-3">
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Supplier</span>
+          <div className="relative mt-1 flex gap-2">
+            <div className="relative flex-1">
+              <input
+                value={supplierSearch || supplier}
+                onFocus={() => setSupplierOpen(true)}
+                onChange={(e) => { setSupplierSearch(e.target.value); setSupplier(""); setSupplierOpen(true); }}
+                onBlur={() => setTimeout(() => setSupplierOpen(false), 150)}
+                placeholder="Search supplier…"
+                className="!mt-0 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+              />
+              {supplierOpen && filteredSuppliers.length > 0 && (
+                <ul className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-md border bg-card shadow-lg">
+                  {filteredSuppliers.map((s) => (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => { e.preventDefault(); setSupplier(s.name); setSupplierSearch(s.name); setSupplierOpen(false); }}
+                        className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
+                      >{s.name}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <button type="button" onClick={() => setAddingSupplier(v => !v)} title="Create new supplier" className="rounded-md border px-2 text-sm"><Plus className="h-4 w-4" /></button>
+          </div>
+          {addingSupplier && (
+            <div className="mt-2 flex gap-2">
+              <input value={newSupplier} onChange={e => setNewSupplier(e.target.value)} placeholder="New supplier name" className="!mt-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
+              <button type="button" onClick={addSupplier} className="rounded-md border px-3 text-sm">Add</button>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <Lbl t="Bill number">
+            <input value={billNumber} onChange={e => setBillNumber(e.target.value)} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
+          </Lbl>
+          <Lbl t="Log book number">
+            <input type="number" min={0} value={logbookNumber} onChange={e => setLogbookNumber(e.target.value)} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
+          </Lbl>
+          <Lbl t="Manual date">
+            <input type="date" value={manualDate} onChange={e => setManualDate(e.target.value)} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
+          </Lbl>
+        </div>
+
+        <div className="mt-3">
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Bill upload (PDF, JPG, JPEG, PNG)</span>
+          <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-background px-3 py-2 text-sm text-muted-foreground hover:bg-accent/40">
+            <Upload className="h-4 w-4" />
+            <span>{billFile ? billFile.name : "Upload bill…"}</span>
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="hidden" onChange={e => setBillFile(e.target.files?.[0] ?? null)} />
+          </label>
+        </div>
+
+        <div className="mt-5 border-t pt-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium">Items ({rows.length})</span>
+            <button type="button" onClick={addRow} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm text-primary hover:bg-accent/40">
+              <Plus className="h-3.5 w-3.5" /> Add another item
+            </button>
+          </div>
+          <div className="mt-3 space-y-2">
+            {rows.map((row, idx) => (
+              <div key={idx} className="flex items-end gap-2">
+                <input
+                  required
+                  value={row.name}
+                  onChange={e => updateRow(idx, "name", e.target.value)}
+                  placeholder="Item name *"
+                  className="flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  step="0.001"
+                  required
+                  value={row.quantity}
+                  onChange={e => updateRow(idx, "quantity", Number(e.target.value))}
+                  placeholder="Qty"
+                  className="w-24 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  value={row.purchase_price}
+                  onChange={e => updateRow(idx, "purchase_price", e.target.value)}
+                  placeholder="Price"
+                  className="w-28 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                />
+                {rows.length > 1 && (
+                  <button type="button" onClick={() => removeRow(idx)} className="rounded-md border px-2 py-2 text-destructive hover:bg-destructive/10">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <button disabled={busy} className="mt-5 w-full rounded-md bg-primary py-2.5 font-medium text-primary-foreground disabled:opacity-60">
+          {busy ? "Saving…" : `Save ${rows.filter(r => r.name.trim()).length} item(s)`}
+        </button>
       </form>
     </div>
   );

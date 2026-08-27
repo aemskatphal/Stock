@@ -577,6 +577,14 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
       if (item) {
         const { error } = await (supabase as any).from("items").update(payload).eq("id", item.id);
         if (error) { toast.error(error.message); setBusy(false); return; }
+        const purchaseUpdate: any = {
+          unit: f.unit || null,
+          supplier: f.supplier || null,
+          bill_number: f.bill_number || null,
+        };
+        if (bill_url) { purchaseUpdate.bill_url = bill_url; purchaseUpdate.bill_name = bill_name; }
+        const { data: latestPurchase } = await (supabase as any).from("purchases").select("id").eq("item_id", item.id).eq("org", org).order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (latestPurchase) { await (supabase as any).from("purchases").update(purchaseUpdate).eq("id", latestPurchase.id); }
         await logAudit("update_item", item.id, { item_name: payload.name, unit: payload.unit, quantity: payload.quantity, min_quantity: payload.min_quantity });
       } else {
         // Opening qty is handled via a purchase row (which increments stock via trigger).

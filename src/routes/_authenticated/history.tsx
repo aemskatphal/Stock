@@ -27,6 +27,7 @@ type Txn = {
   purpose: string | null;
   description: string | null;
   created_at: string;
+  manual_date: string | null;
   issued_by: string;
   item_id: string;
   indent_number: string | null;
@@ -64,7 +65,7 @@ function HistoryPage() {
         (supabase
           .from("transactions")
           .select(
-            "id,txn_number,person_name,department,quantity,purpose,description,created_at,issued_by,item_id,indent_number,items(name)",
+            "id,txn_number,person_name,department,quantity,purpose,description,created_at,manual_date,issued_by,item_id,indent_number,items(name)",
           )
           .eq("org", org) as any)
           .order("created_at", { ascending: false })
@@ -144,8 +145,8 @@ function HistoryPage() {
         }
         if (itemId && t.item_id !== itemId) return false;
         if (dept && !(t.department || "").toLowerCase().includes(dept.toLowerCase())) return false;
-        if (from && new Date(t.created_at) < new Date(from)) return false;
-        if (to && new Date(t.created_at) > new Date(to + "T23:59:59")) return false;
+        if (from && new Date(t.manual_date || t.created_at) < new Date(from)) return false;
+        if (to && new Date(t.manual_date || t.created_at) > new Date(to + "T23:59:59")) return false;
         return true;
       }),
     [data, q, dept, itemId, from, to],
@@ -175,7 +176,7 @@ function HistoryPage() {
         t.txn_number,
         t.indent_number || "",
         `${Math.max(1, t.sequenceCurrent - t.quantity + 1)}-${t.sequenceCurrent} of ${t.sequenceTotal}`,
-        new Date(t.created_at).toLocaleString(),
+        t.manual_date || new Date(t.created_at).toLocaleString(),
         t.person_name,
         t.department || "",
         t.items?.name || "",
@@ -209,11 +210,9 @@ function HistoryPage() {
       issueSequenceTotal: t.sequenceTotal,
       quantityIssued: t.quantity,
       remainingQuantity: t.remaining,
-      issueDate: new Date(t.created_at).toLocaleDateString(undefined, {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }),
+      issueDate: t.manual_date
+        ? new Date(t.manual_date + "T00:00:00").toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })
+        : new Date(t.created_at).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }),
       issuedBy: t.profile?.full_name || t.profile?.email || "—",
       txnNumber: t.txn_number,
     });
@@ -358,7 +357,7 @@ function HistoryPage() {
                     <td className="px-3 py-2 text-muted-foreground">{t.department || "—"}</td>
                     <td className="px-3 py-2 text-right">{t.quantity}</td>
                     <td className="px-3 py-2 text-right">{t.remaining}</td>
-                    <td className="px-3 py-2">{new Date(t.created_at).toLocaleDateString()}</td>
+                    <td className="px-3 py-2">{t.manual_date ? new Date(t.manual_date + "T00:00:00").toLocaleDateString() : new Date(t.created_at).toLocaleDateString()}</td>
                     <td className="px-3 py-2 text-right">
                       <div className="inline-flex items-center gap-1">
                         <button

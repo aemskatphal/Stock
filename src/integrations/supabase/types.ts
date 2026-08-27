@@ -391,6 +391,7 @@ export type Database = {
           indent_number: string | null
           issued_by: string
           item_id: string
+          manual_date: string | null
           org: Database["public"]["Enums"]["org_dept"]
           person_name: string
           purpose: string | null
@@ -405,6 +406,7 @@ export type Database = {
           indent_number?: string | null
           issued_by: string
           item_id: string
+          manual_date?: string | null
           org: Database["public"]["Enums"]["org_dept"]
           person_name: string
           purpose?: string | null
@@ -419,6 +421,7 @@ export type Database = {
           indent_number?: string | null
           issued_by?: string
           item_id?: string
+          manual_date?: string | null
           org?: Database["public"]["Enums"]["org_dept"]
           person_name?: string
           purpose?: string | null

@@ -40,8 +40,9 @@ function IssuePage() {
     },
   });
 
+  const today = new Date().toISOString().slice(0, 10);
   const [f, setF] = useState({
-    person_name: "", department: "", item_id: "", quantity: 1, purpose: "", description: "", indent_number: "",
+    person_name: "", department: "", item_id: "", quantity: 1, purpose: "", description: "", indent_number: "", manual_date: today,
   });
 
   useEffect(() => {
@@ -49,7 +50,7 @@ function IssuePage() {
       person_name: prefill.person_name, department: prefill.department || "",
       item_id: prefill.item_id || "", quantity: prefill.quantity,
       purpose: prefill.purpose || "", description: prefill.description || "",
-      indent_number: prefill.indent_number || "",
+      indent_number: prefill.indent_number || "", manual_date: today,
     });
   }, [prefill]);
 
@@ -74,6 +75,7 @@ function IssuePage() {
       purpose: f.purpose.trim() || null,
       description: f.description.trim() || null,
       indent_number: f.indent_number.trim(),
+      manual_date: f.manual_date || null,
       issued_by: user!.id,
       txn_number: "",
     }).select().single();
@@ -112,7 +114,7 @@ function IssuePage() {
       issueSequenceTotal: sequenceTotal,
       quantityIssued: f.quantity,
       remainingQuantity: remaining,
-      issueDate: new Date(txn.created_at).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }),
+      issueDate: f.manual_date ? new Date(f.manual_date + "T00:00:00").toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : new Date(txn.created_at).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }),
       issuedBy: issuedByName,
       txnNumber: txn.txn_number,
     });
@@ -142,6 +144,7 @@ function IssuePage() {
         </L>
         <L t="Purpose"><Inp v={f.purpose} on={(v: string)=>setF({...f, purpose: v})} /></L>
         <L t="Description / Remarks" full><textarea rows={3} value={f.description} onChange={e=>setF({...f, description: e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></L>
+        <L t="Manual date"><input type="date" value={f.manual_date} onChange={e=>setF({...f, manual_date: e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" /></L>
         <div className="md:col-span-2 flex items-center justify-between">
           <div className="text-xs text-muted-foreground">Issued by: <span className="font-medium text-foreground">{user?.email}</span></div>
           <button disabled={busy} className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60">{busy ? "Saving…" : "Issue Material"}</button>

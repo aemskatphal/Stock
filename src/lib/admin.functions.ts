@@ -27,7 +27,7 @@ async function auditAdmin(ctx: any, action: string, target: string | null, detai
 
 export const createUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({
+  .validator((d: unknown) => z.object({
     email: z.string().email(),
     password: z.string().min(6),
     full_name: z.string().min(1),
@@ -55,7 +55,7 @@ export const createUser = createServerFn({ method: "POST" })
 
 export const setRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({
+  .validator((d: unknown) => z.object({
     user_id: z.string().uuid(),
     role: z.enum(["admin", "user"]),
     enable: z.boolean(),
@@ -74,7 +74,7 @@ export const setRole = createServerFn({ method: "POST" })
 
 export const setAssignedOrg = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({
+  .validator((d: unknown) => z.object({
     user_id: z.string().uuid(),
     assigned_org: orgEnum.nullable(),
   }).parse(d))
@@ -87,7 +87,7 @@ export const setAssignedOrg = createServerFn({ method: "POST" })
 
 export const setAssignedOrgs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({
+  .validator((d: unknown) => z.object({
     user_id: z.string().uuid(),
     orgs: z.array(orgEnum),
   }).parse(d))
@@ -107,7 +107,7 @@ export const setAssignedOrgs = createServerFn({ method: "POST" })
 
 export const updateUserProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({
+  .validator((d: unknown) => z.object({
     user_id: z.string().uuid(),
     email: z.string().email().optional(),
     full_name: z.string().min(1).optional(),
@@ -133,7 +133,7 @@ export const updateUserProfile = createServerFn({ method: "POST" })
 
 export const deleteUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ user_id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ user_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await ensureCallerAdmin(context);
     if (data.user_id === context.userId) throw new Error("Cannot delete yourself");
@@ -182,7 +182,7 @@ export const listUsers = createServerFn({ method: "GET" })
 
 export const setModulePermissions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({
+  .validator((d: unknown) => z.object({
     user_id: z.string().uuid(),
     org: orgEnum,
     modules: z.array(z.string()),
@@ -202,7 +202,7 @@ export const setModulePermissions = createServerFn({ method: "POST" })
 
 export const clearModulePermissions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({
+  .validator((d: unknown) => z.object({
     user_id: z.string().uuid(),
     org: orgEnum,
   }).parse(d))

@@ -8,7 +8,7 @@ import { z } from "zod";
 // the delete via the service-role client which bypasses RLS.
 export const deleteItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     // If the caller can SELECT the row through their session, they belong to
     // its org (can_access_org). Anything else is a forbidden target.

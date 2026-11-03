@@ -446,7 +446,7 @@ function IssuePage() {
                 return (
                   <div
                     key={i}
-                    className="grid gap-2 md:grid-cols-[1fr_170px_170px_130px_auto_100px_auto] items-end border rounded-lg p-3"
+                    className="grid gap-2 md:grid-cols-[240px_170px_170px_130px_auto_100px_auto] items-end border rounded-lg p-3"
                   >
                     <L t="Person name *">
                       <Inp

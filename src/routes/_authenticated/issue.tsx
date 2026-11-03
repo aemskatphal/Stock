@@ -448,30 +448,35 @@ function IssuePage() {
                     key={i}
                     className="grid gap-2 md:grid-cols-[1fr_120px_120px_120px_110px_auto] items-end border rounded-lg p-3"
                   >
-                    <Inp
-                      v={line.person_name}
-                      on={(v: string) => setLinePerson(i, v)}
-                      placeholder="Person name *"
-                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                    />
-                    <Inp
-                      v={line.department}
-                      on={(v: string) => setLineDept(i, v)}
-                      placeholder="Department / Class"
-                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                    />
-                    <Inp
-                      v={line.indent_number}
-                      on={(v: string) => setLineIndent(i, v)}
-                      placeholder="Indent Book Number *"
-                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                    />
-                    <input
-                      type="date"
-                      value={line.manual_date}
-                      onChange={(e) => setLineDate(i, e.target.value)}
-                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                    />
+                    <L t="Person name *">
+                      <Inp
+                        v={line.person_name}
+                        on={(v: string) => setLinePerson(i, v)}
+                        className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                      />
+                    </L>
+                    <L t="Department / Class">
+                      <Inp
+                        v={line.department}
+                        on={(v: string) => setLineDept(i, v)}
+                        className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                      />
+                    </L>
+                    <L t="Indent Book Number *">
+                      <Inp
+                        v={line.indent_number}
+                        on={(v: string) => setLineIndent(i, v)}
+                        className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                      />
+                    </L>
+                    <L t="Manual date">
+                      <input
+                        type="date"
+                        value={line.manual_date}
+                        onChange={(e) => setLineDate(i, e.target.value)}
+                        className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                      />
+                    </L>
                     <select
                       value={line.item_id}
                       onChange={(e) => setLineItem(i, e.target.value)}

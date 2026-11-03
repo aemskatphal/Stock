@@ -446,67 +446,77 @@ function IssuePage() {
                 return (
                   <div
                     key={i}
-                    className="grid gap-2 md:grid-cols-[minmax(220px,1fr)_150px_150px_120px_1fr_90px_auto] items-end border rounded-lg p-3"
+                    className="border rounded-lg p-3 flex flex-col gap-2 sm:flex-row sm:items-end"
                   >
-                    <L t="Person name *">
-                      <Inp
-                        v={line.person_name}
-                        on={(v: string) => setLinePerson(i, v)}
-                        className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                      />
-                    </L>
-                    <L t="Department / Class">
-                      <Inp
-                        v={line.department}
-                        on={(v: string) => setLineDept(i, v)}
-                        className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                      />
-                    </L>
-                    <L t="Indent Book Number *">
-                      <Inp
-                        v={line.indent_number}
-                        on={(v: string) => setLineIndent(i, v)}
-                        className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                      />
-                    </L>
-                    <L t="Manual date">
-                      <input
-                        type="date"
-                        value={line.manual_date}
-                        onChange={(e) => setLineDate(i, e.target.value)}
-                        className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                      />
-                    </L>
-                    <select
-                      value={line.item_id}
-                      onChange={(e) => setLineItem(i, e.target.value)}
-                      className="block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                    >
-                      <option value="">Select material…</option>
-                      {items.map((it: any) => (
-                        <option key={it.id} value={it.id} disabled={it.quantity === 0}>
-                          {it.name}
-                          {it.unit ? ` (${it.unit})` : ""} — avail {it.quantity}
-                        </option>
-                      ))}
-                    </select>
-                    <Inp
-                      type="number"
-                      min={1}
-                      max={item?.quantity}
-                      v={String(line.quantity)}
-                      on={(v: string) => setLineQty(i, v)}
-                    />
-                    {lines.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeLine(i)}
-                        className="rounded-lg p-1.5 text-muted-foreground hover:text-red-600"
-                        aria-label="Remove line"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
+                    <div className="flex flex-col gap-1 sm:flex-1 sm:max-w-[260px]">
+                      <L t="Person name *">
+                        <Inp
+                          v={line.person_name}
+                          on={(v: string) => setLinePerson(i, v)}
+                          className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                        />
+                      </L>
+                      <L t="Department / Class">
+                        <Inp
+                          v={line.department}
+                          on={(v: string) => setLineDept(i, v)}
+                          className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                        />
+                      </L>
+                      <L t="Indent Book Number *">
+                        <Inp
+                          v={line.indent_number}
+                          on={(v: string) => setLineIndent(i, v)}
+                          className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                        />
+                      </L>
+                      <L t="Manual date">
+                        <input
+                          type="date"
+                          value={line.manual_date}
+                          onChange={(e) => setLineDate(i, e.target.value)}
+                          className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                        />
+                      </L>
+                    </div>
+                    <div className="flex flex-col gap-1 sm:flex-1 sm:min-w-0">
+                      <div className="grid gap-2 sm:grid-cols-[1fr_100px]">
+                        <L t="Material *">
+                          <select
+                            value={line.item_id}
+                            onChange={(e) => setLineItem(i, e.target.value)}
+                            className="block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                          >
+                            <option value="">Select material…</option>
+                            {items.map((it: any) => (
+                              <option key={it.id} value={it.id} disabled={it.quantity === 0}>
+                                {it.name}
+                                {it.unit ? ` (${it.unit})` : ""} — avail {it.quantity}
+                              </option>
+                            ))}
+                          </select>
+                        </L>
+                        <L t="Quantity">
+                          <Inp
+                            type="number"
+                            min={1}
+                            max={item?.quantity}
+                            v={String(line.quantity)}
+                            on={(v: string) => setLineQty(i, v)}
+                          />
+                        </L>
+                      </div>
+                      {lines.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeLine(i)}
+                          className="rounded-lg p-1.5 text-muted-foreground hover:text-red-600 sm:mt-2"
+                          aria-label="Remove line"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}

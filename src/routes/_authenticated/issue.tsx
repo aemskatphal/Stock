@@ -62,23 +62,24 @@ function IssuePage() {
     indent_number: "",
     manual_date: today,
   });
-  const [lines, setLines] = useState<
+  type Person = {
+    person_name: string;
+    department: string;
+    indent_number: string;
+    manual_date: string;
+    purpose: string;
+    description: string;
+    lines: { item_id: string; quantity: number }[];
+  };
+  const [people, setPeople] = useState<Person[]>([
     {
-      item_id: string;
-      quantity: number;
-      person_name: string;
-      department: string;
-      indent_number: string;
-      manual_date: string;
-    }[]
-  >([
-    {
-      item_id: "",
-      quantity: 1,
       person_name: "",
       department: "",
       indent_number: "",
       manual_date: today,
+      purpose: "",
+      description: "",
+      lines: [{ item_id: "", quantity: 1 }],
     },
   ]);
 
@@ -95,14 +96,15 @@ function IssuePage() {
         manual_date: today,
       });
     if (prefill && mode === "bulk") {
-      setLines([
+      setPeople([
         {
-          item_id: prefill.item_id || "",
-          quantity: prefill.quantity,
           person_name: prefill.person_name,
           department: prefill.department || "",
           indent_number: prefill.indent_number || "",
           manual_date: today,
+          purpose: prefill.purpose || "",
+          description: prefill.description || "",
+          lines: [{ item_id: prefill.item_id || "", quantity: prefill.quantity }],
         },
       ]);
     }
@@ -111,48 +113,48 @@ function IssuePage() {
   const [busy, setBusy] = useState(false);
   const [sticker, setSticker] = useState<StickerData | null>(null);
 
-  const addLine = () =>
-    setLines([
-      ...lines,
+  const addPerson = () =>
+    setPeople([
+      ...people,
       {
-        item_id: "",
-        quantity: 1,
         person_name: "",
         department: "",
         indent_number: "",
         manual_date: today,
+        purpose: "",
+        description: "",
+        lines: [{ item_id: "", quantity: 1 }],
       },
     ]);
-  const removeLine = (i: number) => setLines(lines.filter((_, idx) => idx !== i));
-  const setLineItem = (i: number, v: string) => {
-    const next = [...lines];
-    next[i].item_id = v;
-    setLines(next);
+  const removePerson = (i: number) => setPeople(people.filter((_, idx) => idx !== i));
+  const addMaterialLine = (personIdx: number) => {
+    const next = [...people];
+    next[personIdx].lines = [...next[personIdx].lines, { item_id: "", quantity: 1 }];
+    setPeople(next);
   };
-  const setLineQty = (i: number, v: string) => {
-    const next = [...lines];
-    next[i].quantity = Math.max(1, Number(v) || 1);
-    setLines(next);
+  const removeMaterialLine = (personIdx: number, lineIdx: number) => {
+    const next = [...people];
+    next[personIdx].lines = next[personIdx].lines.filter((_, idx) => idx !== lineIdx);
+    setPeople(next);
   };
-  const setLinePerson = (i: number, v: string) => {
-    const next = [...lines];
-    next[i].person_name = v;
-    setLines(next);
+  const setPersonField = (personIdx: number, field: Exclude<keyof Person, "lines">, v: string) => {
+    const next = [...people];
+    next[personIdx][field] = v;
+    setPeople(next);
   };
-  const setLineDept = (i: number, v: string) => {
-    const next = [...lines];
-    next[i].department = v;
-    setLines(next);
-  };
-  const setLineIndent = (i: number, v: string) => {
-    const next = [...lines];
-    next[i].indent_number = v;
-    setLines(next);
-  };
-  const setLineDate = (i: number, v: string) => {
-    const next = [...lines];
-    next[i].manual_date = v;
-    setLines(next);
+  const setLineField = (
+    personIdx: number,
+    lineIdx: number,
+    field: "item_id" | "quantity",
+    v: string,
+  ) => {
+    const next = [...people];
+    if (field === "quantity") {
+      next[personIdx].lines[lineIdx].quantity = Math.max(1, Number(v) || 1);
+    } else {
+      next[personIdx].lines[lineIdx].item_id = v;
+    }
+    setPeople(next);
   };
 
   async function submit(e: React.FormEvent) {
@@ -166,76 +168,78 @@ function IssuePage() {
       return;
     }
 
-    if (lines.some((l) => !l.item_id)) return toast.error("Select material for all lines");
-    if (lines.some((l) => !l.quantity || l.quantity < 1))
-      return toast.error("Quantity required for all lines");
-    if (lines.some((l) => !l.person_name.trim()))
-      return toast.error("Person name required for all lines");
-    if (lines.some((l) => !l.indent_number.trim()))
-      return toast.error("Indent book number required for all lines");
-
     const issuedTo: string[] = [];
 
-    for (const line of lines) {
-      const item = items.find((i: any) => i.id === line.item_id);
-      const itemName = item?.name || "Item";
+    for (const person of people) {
+      if (!person.person_name.trim()) return toast.error("Person name is required for all persons");
+      if (!person.indent_number.trim())
+        return toast.error("Indent book number is required for all persons");
+      if (person.lines.some((l) => !l.item_id)) return toast.error("Select material for all lines");
+      if (person.lines.some((l) => !l.quantity || l.quantity < 1))
+        return toast.error("Quantity required for all lines");
 
-      const { data: txn, error } = await (supabase as any)
-        .from("transactions")
-        .insert({
+      for (const line of person.lines) {
+        const item = items.find((i: any) => i.id === line.item_id);
+        const itemName = item?.name || "Item";
+
+        const { data: txn, error } = await (supabase as any)
+          .from("transactions")
+          .insert({
+            org,
+            person_name: person.person_name.trim(),
+            department: person.department.trim() || null,
+            item_id: line.item_id,
+            quantity: line.quantity,
+            purpose: person.purpose.trim() || null,
+            description: person.description.trim() || null,
+            indent_number: person.indent_number.trim(),
+            manual_date: person.manual_date || null,
+            issued_by: user!.id,
+            txn_number: "",
+          })
+          .select()
+          .single();
+        if (error) {
+          setBusy(false);
+          return toast.error(error.message);
+        }
+
+        issuedTo.push(person.person_name.trim());
+
+        await (supabase as any).from("audit_log").insert({
           org,
-          person_name: line.person_name.trim(),
-          department: line.department.trim() || null,
-          item_id: line.item_id,
-          quantity: line.quantity,
-          purpose: f.purpose.trim() || null,
-          description: f.description.trim() || null,
-          indent_number: line.indent_number.trim(),
-          manual_date: line.manual_date || null,
-          issued_by: user!.id,
-          txn_number: "",
-        })
-        .select()
-        .single();
-      if (error) {
-        setBusy(false);
-        return toast.error(error.message);
+          user_id: user!.id,
+          user_email: user!.email,
+          action: "issue_material",
+          target: txn.id,
+          details: {
+            qty: line.quantity,
+            item_id: line.item_id,
+            item_name: itemName,
+            unit: item?.unit || null,
+            person_name: person.person_name.trim(),
+            department: person.department.trim() || null,
+            indent_number: person.indent_number.trim(),
+            manual_date: person.manual_date || null,
+          },
+        });
       }
-
-      issuedTo.push(line.person_name.trim());
-
-      await (supabase as any).from("audit_log").insert({
-        org,
-        user_id: user!.id,
-        user_email: user!.email,
-        action: "issue_material",
-        target: txn.id,
-        details: {
-          qty: line.quantity,
-          item_id: line.item_id,
-          item_name: itemName,
-          unit: item?.unit || null,
-          person_name: line.person_name.trim(),
-          department: line.department.trim() || null,
-          indent_number: line.indent_number.trim(),
-          manual_date: line.manual_date || null,
-        },
-      });
     }
 
     qc.invalidateQueries();
     setBusy(false);
-    setLines([
+    setPeople([
       {
-        item_id: "",
-        quantity: 1,
         person_name: "",
         department: "",
         indent_number: "",
         manual_date: today,
+        purpose: "",
+        description: "",
+        lines: [{ item_id: "", quantity: 1 }],
       },
     ]);
-    toast.success(`Issued ${lines.length} material(s) to ${issuedTo.join(", ")}`);
+    toast.success(`Issued to ${issuedTo.filter((v, i, a) => a.indexOf(v) === i).join(", ")}`);
     navigate({ to: "/history" });
     return;
   }
@@ -439,109 +443,158 @@ function IssuePage() {
             </L>
           </>
         ) : (
-          <L t="Materials" full className="md:col-span-2">
-            <div className="mt-1 space-y-2">
-              {lines.map((line, i) => {
-                const item = items.find((it: any) => it.id === line.item_id);
-                return (
-                  <div
-                    key={i}
-                    className="border rounded-lg p-3 flex flex-col gap-2 sm:flex-row sm:items-end"
-                  >
-                    <div className="flex flex-col gap-1 sm:flex-1 sm:max-w-[260px]">
-                      <L t="Person name *">
-                        <Inp
-                          v={line.person_name}
-                          on={(v: string) => setLinePerson(i, v)}
-                          className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                        />
-                      </L>
-                      <L t="Department / Class">
-                        <Inp
-                          v={line.department}
-                          on={(v: string) => setLineDept(i, v)}
-                          className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                        />
-                      </L>
-                      <L t="Indent Book Number *">
-                        <Inp
-                          v={line.indent_number}
-                          on={(v: string) => setLineIndent(i, v)}
-                          className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                        />
-                      </L>
-                      <L t="Manual date">
-                        <input
-                          type="date"
-                          value={line.manual_date}
-                          onChange={(e) => setLineDate(i, e.target.value)}
-                          className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                        />
-                      </L>
-                    </div>
-                    <div className="flex flex-col gap-1 sm:flex-1 sm:min-w-0">
-                      <div className="grid gap-2 sm:grid-cols-[1fr_100px]">
-                        <L t="Material *">
-                          <select
-                            value={line.item_id}
-                            onChange={(e) => setLineItem(i, e.target.value)}
-                            className="block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                          >
-                            <option value="">Select material…</option>
-                            {items.map((it: any) => (
-                              <option key={it.id} value={it.id} disabled={it.quantity === 0}>
-                                {it.name}
-                                {it.unit ? ` (${it.unit})` : ""} — avail {it.quantity}
-                              </option>
-                            ))}
-                          </select>
-                        </L>
-                        <L t="Quantity">
-                          <Inp
-                            type="number"
-                            min={1}
-                            max={item?.quantity}
-                            v={String(line.quantity)}
-                            on={(v: string) => setLineQty(i, v)}
-                          />
-                        </L>
-                      </div>
-                      {lines.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeLine(i)}
-                          className="rounded-lg p-1.5 text-muted-foreground hover:text-red-600 sm:mt-2"
-                          aria-label="Remove line"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
+          <>
+            {people.map((person, pIdx) => (
+              <div key={pIdx} className="mt-2 rounded-2xl border bg-card p-4">
+                <div className="mb-3 flex flex-wrap items-center gap-2 border-b pb-2">
+                  <h3 className="text-sm font-semibold text-foreground">Person {pIdx + 1}</h3>
+                  {people.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removePerson(pIdx)}
+                      className="rounded-lg p-1.5 text-muted-foreground hover:text-red-600"
+                      aria-label="Remove person"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                <div className="grid gap-2 md:grid-cols-2">
+                  <L t="Person name *" full className="md:col-span-2">
+                    <Inp
+                      v={person.person_name}
+                      on={(v: string) => setPersonField(pIdx, "person_name", v)}
+                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                    />
+                  </L>
+                  <L t="Department / Class">
+                    <Inp
+                      v={person.department}
+                      on={(v: string) => setPersonField(pIdx, "department", v)}
+                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                    />
+                  </L>
+                  <L t="Indent Book Number *">
+                    <Inp
+                      v={person.indent_number}
+                      on={(v: string) => setPersonField(pIdx, "indent_number", v)}
+                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                    />
+                  </L>
+                  <L t="Manual date">
+                    <input
+                      type="date"
+                      value={person.manual_date}
+                      onChange={(e) => setPersonField(pIdx, "manual_date", e.target.value)}
+                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                    />
+                  </L>
+                </div>
+                <div className="mt-3 grid gap-2 md:grid-cols-2">
+                  <L t="Purpose" full className="md:col-span-2">
+                    <Inp
+                      v={person.purpose}
+                      on={(v: string) => setPersonField(pIdx, "purpose", v)}
+                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                    />
+                  </L>
+                  <L t="Description / Remarks" full className="md:col-span-2">
+                    <textarea
+                      rows={2}
+                      value={person.description}
+                      onChange={(e) => setPersonField(pIdx, "description", e.target.value)}
+                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40"
+                    />
+                  </L>
+                </div>
+                <div className="mt-3 border rounded-lg p-2">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Material Lines
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => addMaterialLine(pIdx)}
+                      className="inline-flex items-center gap-1.5 text-xs text-primary underline-offset-4 hover:text-primary"
+                    >
+                      <Plus className="h-3 w-3" /> Add material line
+                    </button>
                   </div>
-                );
-              })}
-              <button
-                type="button"
-                onClick={addLine}
-                className="inline-flex items-center gap-1.5 text-xs text-primary underline-offset-4 hover:text-primary"
-              >
-                <Plus className="h-3 w-3" /> Add material line
-              </button>
-            </div>
-          </L>
+                  <div className="space-y-2">
+                    {person.lines.map((line, lIdx) => {
+                      const item = items.find((it: any) => it.id === line.item_id);
+                      return (
+                        <div
+                          key={lIdx}
+                          className="grid gap-2 sm:grid-cols-[1fr_100px_auto] items-end border rounded-lg p-2"
+                        >
+                          <L t="Material *">
+                            <select
+                              value={line.item_id}
+                              onChange={(e) => setLineField(pIdx, lIdx, "item_id", e.target.value)}
+                              className="block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                            >
+                              <option value="">Select material…</option>
+                              {items.map((it: any) => (
+                                <option key={it.id} value={it.id} disabled={it.quantity === 0}>
+                                  {it.name}
+                                  {it.unit ? ` (${it.unit})` : ""} — avail {it.quantity}
+                                </option>
+                              ))}
+                            </select>
+                          </L>
+                          <L t="Qty">
+                            <Inp
+                              type="number"
+                              min={1}
+                              max={item?.quantity}
+                              v={String(line.quantity)}
+                              on={(v: string) => setLineField(pIdx, lIdx, "quantity", v)}
+                              className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                            />
+                          </L>
+                          {person.lines.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => removeMaterialLine(pIdx, lIdx)}
+                              className="rounded-lg p-1.5 text-muted-foreground hover:text-red-600"
+                              aria-label="Remove material line"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={addPerson}
+              className="mt-4 inline-flex items-center gap-1.5 text-xs text-primary underline-offset-4 hover:text-primary"
+            >
+              <Plus className="h-3 w-3" /> Add Another Person
+            </button>
+          </>
         )}
 
-        <L t="Purpose">
-          <Inp v={f.purpose} on={(v: string) => setF({ ...f, purpose: v })} />
-        </L>
-        <L t="Description / Remarks" full>
-          <textarea
-            rows={3}
-            value={f.description}
-            onChange={(e) => setF({ ...f, description: e.target.value })}
-            className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40"
-          />
-        </L>
+        {mode === "single" && (
+          <>
+            <L t="Purpose">
+              <Inp v={f.purpose} on={(v: string) => setF({ ...f, purpose: v })} />
+            </L>
+            <L t="Description / Remarks" full>
+              <textarea
+                rows={3}
+                value={f.description}
+                onChange={(e) => setF({ ...f, description: e.target.value })}
+                className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40"
+              />
+            </L>
+          </>
+        )}
         <div className="md:col-span-2 flex items-center justify-between">
           <div className="text-xs text-muted-foreground">
             Issued by: <span className="font-medium text-foreground">{user?.email}</span>

@@ -62,8 +62,24 @@ function IssuePage() {
     indent_number: "",
     manual_date: today,
   });
-  const [lines, setLines] = useState<{ item_id: string; quantity: number }[]>([
-    { item_id: "", quantity: 1 },
+  const [lines, setLines] = useState<
+    {
+      item_id: string;
+      quantity: number;
+      person_name: string;
+      department: string;
+      indent_number: string;
+      manual_date: string;
+    }[]
+  >([
+    {
+      item_id: "",
+      quantity: 1,
+      person_name: "",
+      department: "",
+      indent_number: "",
+      manual_date: today,
+    },
   ]);
 
   useEffect(() => {
@@ -79,14 +95,34 @@ function IssuePage() {
         manual_date: today,
       });
     if (prefill && mode === "bulk") {
-      setLines([{ item_id: prefill.item_id || "", quantity: prefill.quantity }]);
+      setLines([
+        {
+          item_id: prefill.item_id || "",
+          quantity: prefill.quantity,
+          person_name: prefill.person_name,
+          department: prefill.department || "",
+          indent_number: prefill.indent_number || "",
+          manual_date: today,
+        },
+      ]);
     }
   }, [prefill, mode]);
 
   const [busy, setBusy] = useState(false);
   const [sticker, setSticker] = useState<StickerData | null>(null);
 
-  const addLine = () => setLines([...lines, { item_id: "", quantity: 1 }]);
+  const addLine = () =>
+    setLines([
+      ...lines,
+      {
+        item_id: "",
+        quantity: 1,
+        person_name: "",
+        department: "",
+        indent_number: "",
+        manual_date: today,
+      },
+    ]);
   const removeLine = (i: number) => setLines(lines.filter((_, idx) => idx !== i));
   const setLineItem = (i: number, v: string) => {
     const next = [...lines];
@@ -98,15 +134,34 @@ function IssuePage() {
     next[i].quantity = Math.max(1, Number(v) || 1);
     setLines(next);
   };
+  const setLinePerson = (i: number, v: string) => {
+    const next = [...lines];
+    next[i].person_name = v;
+    setLines(next);
+  };
+  const setLineDept = (i: number, v: string) => {
+    const next = [...lines];
+    next[i].department = v;
+    setLines(next);
+  };
+  const setLineIndent = (i: number, v: string) => {
+    const next = [...lines];
+    next[i].indent_number = v;
+    setLines(next);
+  };
+  const setLineDate = (i: number, v: string) => {
+    const next = [...lines];
+    next[i].manual_date = v;
+    setLines(next);
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!f.person_name.trim()) return toast.error("Person name is required");
-    if (!f.indent_number.trim()) return toast.error("Indent book number is required");
     setBusy(true);
 
     if (mode === "single") {
       if (!f.item_id || !f.person_name.trim()) return toast.error("Person and material required");
+      if (!f.indent_number.trim()) return toast.error("Indent book number is required");
       await issueSingle();
       return;
     }
@@ -114,6 +169,12 @@ function IssuePage() {
     if (lines.some((l) => !l.item_id)) return toast.error("Select material for all lines");
     if (lines.some((l) => !l.quantity || l.quantity < 1))
       return toast.error("Quantity required for all lines");
+    if (lines.some((l) => !l.person_name.trim()))
+      return toast.error("Person name required for all lines");
+    if (lines.some((l) => !l.indent_number.trim()))
+      return toast.error("Indent book number required for all lines");
+
+    const issuedTo: string[] = [];
 
     for (const line of lines) {
       const item = items.find((i: any) => i.id === line.item_id);
@@ -123,14 +184,14 @@ function IssuePage() {
         .from("transactions")
         .insert({
           org,
-          person_name: f.person_name.trim(),
-          department: f.department.trim() || null,
+          person_name: line.person_name.trim(),
+          department: line.department.trim() || null,
           item_id: line.item_id,
           quantity: line.quantity,
           purpose: f.purpose.trim() || null,
           description: f.description.trim() || null,
-          indent_number: f.indent_number.trim(),
-          manual_date: f.manual_date || null,
+          indent_number: line.indent_number.trim(),
+          manual_date: line.manual_date || null,
           issued_by: user!.id,
           txn_number: "",
         })
@@ -141,29 +202,40 @@ function IssuePage() {
         return toast.error(error.message);
       }
 
-      await (supabase as any)
-        .from("audit_log")
-        .insert({
-          org,
-          user_id: user!.id,
-          user_email: user!.email,
-          action: "issue_material",
-          target: txn.id,
-          details: {
-            qty: line.quantity,
-            item_id: line.item_id,
-            item_name: itemName,
-            unit: item?.unit || null,
-            person_name: f.person_name.trim(),
-            indent_number: f.indent_number.trim(),
-          },
-        });
+      issuedTo.push(line.person_name.trim());
+
+      await (supabase as any).from("audit_log").insert({
+        org,
+        user_id: user!.id,
+        user_email: user!.email,
+        action: "issue_material",
+        target: txn.id,
+        details: {
+          qty: line.quantity,
+          item_id: line.item_id,
+          item_name: itemName,
+          unit: item?.unit || null,
+          person_name: line.person_name.trim(),
+          department: line.department.trim() || null,
+          indent_number: line.indent_number.trim(),
+          manual_date: line.manual_date || null,
+        },
+      });
     }
 
     qc.invalidateQueries();
     setBusy(false);
-    setLines([{ item_id: "", quantity: 1 }]);
-    toast.success(`Issued ${lines.length} material(s) to ${f.person_name.trim()}`);
+    setLines([
+      {
+        item_id: "",
+        quantity: 1,
+        person_name: "",
+        department: "",
+        indent_number: "",
+        manual_date: today,
+      },
+    ]);
+    toast.success(`Issued ${lines.length} material(s) to ${issuedTo.join(", ")}`);
     navigate({ to: "/history" });
     return;
   }
@@ -194,38 +266,34 @@ function IssuePage() {
       return toast.error(error.message);
     }
 
-    await (supabase as any)
-      .from("audit_log")
-      .insert({
-        org,
-        user_id: user!.id,
-        user_email: user!.email,
-        action: "issue_material",
-        target: txn.id,
-        details: {
-          qty: f.quantity,
-          item_id: f.item_id,
-          item_name: itemName,
-          unit: item?.unit || null,
-          person_name: f.person_name.trim(),
-          indent_number: f.indent_number.trim(),
-        },
-      });
+    await (supabase as any).from("audit_log").insert({
+      org,
+      user_id: user!.id,
+      user_email: user!.email,
+      action: "issue_material",
+      target: txn.id,
+      details: {
+        qty: f.quantity,
+        item_id: f.item_id,
+        item_name: itemName,
+        unit: item?.unit || null,
+        person_name: f.person_name.trim(),
+        indent_number: f.indent_number.trim(),
+      },
+    });
     if (prefillReq) {
       await (supabase as any)
         .from("material_requests")
         .update({ status: "fulfilled", fulfilled_txn_id: txn.id })
         .eq("id", prefillReq);
-      await (supabase as any)
-        .from("audit_log")
-        .insert({
-          org,
-          user_id: user!.id,
-          user_email: user!.email,
-          action: "fulfill_request",
-          target: prefillReq,
-          details: { item_name: itemName, qty: f.quantity, person_name: f.person_name.trim() },
-        });
+      await (supabase as any).from("audit_log").insert({
+        org,
+        user_id: user!.id,
+        user_email: user!.email,
+        action: "fulfill_request",
+        target: prefillReq,
+        details: { item_name: itemName, qty: f.quantity, person_name: f.person_name.trim() },
+      });
     }
 
     const [{ data: purchaseRows }, { data: txnRows }, { data: itemRow }, { data: prof }] =
@@ -318,23 +386,27 @@ function IssuePage() {
         </p>
       </header>
       <form onSubmit={submit} className="grid gap-4 rounded-2xl border bg-card p-6 md:grid-cols-2">
-        <L t="Person name *" full>
-          <Inp v={f.person_name} on={(v: string) => setF({ ...f, person_name: v })} />
-        </L>
-        <L t="Department / Class">
-          <Inp v={f.department} on={(v: string) => setF({ ...f, department: v })} />
-        </L>
-        <L t="Indent Book Number *">
-          <Inp v={f.indent_number} on={(v: string) => setF({ ...f, indent_number: v })} />
-        </L>
-        <L t="Manual date">
-          <input
-            type="date"
-            value={f.manual_date}
-            onChange={(e) => setF({ ...f, manual_date: e.target.value })}
-            className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-          />
-        </L>
+        {mode === "single" ? (
+          <>
+            <L t="Person name *" full>
+              <Inp v={f.person_name} on={(v: string) => setF({ ...f, person_name: v })} />
+            </L>
+            <L t="Department / Class">
+              <Inp v={f.department} on={(v: string) => setF({ ...f, department: v })} />
+            </L>
+            <L t="Indent Book Number *">
+              <Inp v={f.indent_number} on={(v: string) => setF({ ...f, indent_number: v })} />
+            </L>
+            <L t="Manual date">
+              <input
+                type="date"
+                value={f.manual_date}
+                onChange={(e) => setF({ ...f, manual_date: e.target.value })}
+                className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+              />
+            </L>
+          </>
+        ) : null}
 
         {mode === "single" ? (
           <>
@@ -374,8 +446,32 @@ function IssuePage() {
                 return (
                   <div
                     key={i}
-                    className="grid gap-2 md:grid-cols-[1fr_120px_auto] items-end border rounded-lg p-3"
+                    className="grid gap-2 md:grid-cols-[1fr_120px_120px_120px_110px_auto] items-end border rounded-lg p-3"
                   >
+                    <Inp
+                      v={line.person_name}
+                      on={(v: string) => setLinePerson(i, v)}
+                      placeholder="Person name *"
+                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                    />
+                    <Inp
+                      v={line.department}
+                      on={(v: string) => setLineDept(i, v)}
+                      placeholder="Department / Class"
+                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                    />
+                    <Inp
+                      v={line.indent_number}
+                      on={(v: string) => setLineIndent(i, v)}
+                      placeholder="Indent Book Number *"
+                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                    />
+                    <input
+                      type="date"
+                      value={line.manual_date}
+                      onChange={(e) => setLineDate(i, e.target.value)}
+                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                    />
                     <select
                       value={line.item_id}
                       onChange={(e) => setLineItem(i, e.target.value)}

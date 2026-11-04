@@ -205,8 +205,8 @@ function IssuePage() {
 
     for (const person of people) {
       if (!person.person_name.trim()) return toast.error("Person name is required for all persons");
-      if (!person.indent_number.trim())
-        return toast.error("Indent book number is required for all persons");
+      if (person.lines.some((l) => !l.indent_number.trim()))
+        return toast.error("Indent book number is required for all material lines");
       if (person.lines.some((l) => !l.item_id)) return toast.error("Select material for all lines");
       if (person.lines.some((l) => !l.quantity || l.quantity < 1))
         return toast.error("Quantity required for all lines");
@@ -398,7 +398,7 @@ function IssuePage() {
   const current = items.find((i: any) => i.id === f.item_id);
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-5xl">
       <header className="mb-5">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {meta.name}
@@ -486,7 +486,7 @@ function IssuePage() {
         ) : (
           <>
             {people.map((person, pIdx) => (
-              <div key={pIdx} className="mt-2 rounded-2xl border bg-card p-4">
+              <div key={pIdx} className="mt-2 rounded-2xl border bg-card p-4 md:col-span-2">
                 <div className="mb-3 flex flex-wrap items-center gap-2 border-b pb-2">
                   <h3 className="text-sm font-semibold text-foreground">Person {pIdx + 1}</h3>
                   {people.length > 1 && (
@@ -500,38 +500,16 @@ function IssuePage() {
                     </button>
                   )}
                 </div>
-                <div className="grid gap-2 md:grid-cols-2">
-                  <L t="Person name *" full className="md:col-span-2">
+                <div className="grid gap-2">
+                  <L t="Person name *" full>
                     <Inp
                       v={person.person_name}
                       on={(v: string) => setPersonField(pIdx, "person_name", v)}
                       className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
                     />
                   </L>
-                  <L t="Department / Class">
-                    <Inp
-                      v={person.department}
-                      on={(v: string) => setPersonField(pIdx, "department", v)}
-                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                    />
-                  </L>
-                  <L t="Indent Book Number *">
-                    <Inp
-                      v={person.indent_number}
-                      on={(v: string) => setPersonField(pIdx, "indent_number", v)}
-                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                    />
-                  </L>
-                  <L t="Manual date">
-                    <input
-                      type="date"
-                      value={person.manual_date}
-                      onChange={(e) => setPersonField(pIdx, "manual_date", e.target.value)}
-                      className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                    />
-                  </L>
                 </div>
-                <div className="mt-3 grid gap-2 md:grid-cols-2">
+                <div className="mt-3 grid gap-2">
                   <L t="Purpose" full className="md:col-span-2">
                     <Inp
                       v={person.purpose}
@@ -567,7 +545,7 @@ function IssuePage() {
                       return (
                         <div
                           key={lIdx}
-                          className="grid gap-2 sm:grid-cols-[3fr_1fr_1fr_120px_90px_auto] items-end border rounded-lg p-2"
+                          className="grid gap-2 sm:grid-cols-[5cm_240px_130px_120px_90px_auto] items-end border rounded-lg p-2"
                         >
                           <L t="Material *">
                             <select
@@ -635,13 +613,6 @@ function IssuePage() {
                 </div>
               </div>
             ))}
-            <button
-              type="button"
-              onClick={addPerson}
-              className="mt-4 inline-flex items-center gap-1.5 text-xs text-primary underline-offset-4 hover:text-primary"
-            >
-              <Plus className="h-3 w-3" /> Add Another Person
-            </button>
           </>
         )}
 
@@ -660,6 +631,13 @@ function IssuePage() {
             </L>
           </>
         )}
+        <button
+          type="button"
+          onClick={addPerson}
+          className="mt-4 md:col-span-2 inline-flex items-center gap-1.5 text-xs text-primary underline-offset-4 hover:text-primary"
+        >
+          <Plus className="h-3 w-3" /> Add Another Person
+        </button>
         <div className="md:col-span-2 flex items-center justify-between">
           <div className="text-xs text-muted-foreground">
             Issued by: <span className="font-medium text-foreground">{user?.email}</span>

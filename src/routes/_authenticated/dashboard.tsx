@@ -1194,22 +1194,22 @@ function LowStockAlertsCard() {
               );
             })}
           </div>
-          {low.length > 6 && (
-            <button
-              onClick={() => setExpanded(!expanded)}
-              className="mt-3 inline-flex items-center gap-1 text-xs text-primary underline-offset-4 hover:text-primary"
-            >
-              {expanded ? (
-                <>
-                  <X className="h-3 w-3" /> Show Less
-                </>
-              ) : (
-                <>
-                  <Plus className="h-3 w-3" /> Show More ({low.length - 6} more)
-                </>
+              {low.length > 6 && (
+                <button
+                  onClick={() => setExpanded(!expanded)}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 hover:border-red-300 transition-all"
+                >
+                  {expanded ? (
+                    <>
+                      <X className="h-3 w-3" /> Show Less
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-3 w-3" /> Show More ({low.length - 6} more)
+                    </>
+                  )}
+                </button>
               )}
-            </button>
-          )}
         </>
       )}
     </section>

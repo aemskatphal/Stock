@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useOrg } from "@/lib/department";
 import {
   Package, Boxes, ClipboardCheck, AlertTriangle, Inbox,
-  ShoppingCart, PackageCheck, PackageMinus, FileText, X,
+  ShoppingCart, PackageCheck, PackageMinus, FileText, X, Plus,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downloadPdf } from "@/lib/exporters";
@@ -119,6 +119,9 @@ function Dashboard() {
         </div>
         <DailyIconCards appliedFrom={appliedFrom} appliedTo={appliedTo} />
       </div>
+
+      {/* Low Stock by Category */}
+      <LowStockByCategoryCard />
 
       {/* Low Stock Alerts */}
       <LowStockAlertsCard />
@@ -1108,6 +1111,8 @@ function LowStockAlertsCard() {
   });
 
   const low = items.filter((i: any) => (i.quantity ?? 0) <= (i.min_quantity ?? 0));
+  const [expanded, setExpanded] = useState(false);
+  const showCount = expanded ? low.length : Math.min(low.length, 6);
 
   return (
     <section className="rounded-xl border bg-card p-5 shadow-sm">
@@ -1128,27 +1133,116 @@ function LowStockAlertsCard() {
           All items are sufficiently stocked.
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {low.map((i: any) => {
-            const unit = i.unit || "units";
-            return (
-              <div
-                key={i.id}
-                className="rounded-xl border border-red-200/60 bg-red-50/50 p-3.5 shadow-sm"
-              >
-                <div className="flex items-center gap-1.5 font-semibold text-red-700">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  <span>{i.name}</span>
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {low.slice(0, showCount).map((i: any) => {
+              const unit = i.unit || "units";
+              return (
+                <div
+                  key={i.id}
+                  className="rounded-xl border border-red-200/60 bg-red-50/50 p-3.5 shadow-sm"
+                >
+                  <div className="flex items-center gap-1.5 font-semibold text-red-700">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <span>{i.name}</span>
+                  </div>
+                  <div className="mt-1.5 space-y-0.5 text-xs text-red-600/80">
+                    <div>Available: <span className="font-medium text-red-700">{i.quantity ?? 0} {unit}</span></div>
+                    <div>Minimum: <span className="font-medium text-red-700">{i.min_quantity ?? 0} {unit}</span></div>
+                  </div>
                 </div>
-                <div className="mt-1.5 space-y-0.5 text-xs text-red-600/80">
-                  <div>Available: <span className="font-medium text-red-700">{i.quantity ?? 0} {unit}</span></div>
-                  <div>Minimum: <span className="font-medium text-red-700">{i.min_quantity ?? 0} {unit}</span></div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+          {low.length > 6 && (
+            <button
+              onClick={() => setExpanded(!expanded)}
+              className="mt-3 inline-flex items-center gap-1 text-xs text-primary underline-offset-4 hover:text-primary"
+            >
+              {expanded ? (
+                <>
+                  <X className="h-3 w-3" /> Show Less
+                </>
+              ) : (
+                <>
+                  <Plus className="h-3 w-3" /> Show More ({low.length - 6} more)
+                </>
+              )}
+            </button>
+          )}
+        </>
       )}
+    </section>
+  );
+}
+
+// ============================================================
+// Low Stock by Category card
+// ============================================================
+function LowStockByCategoryCard() {
+  const { current: org } = useOrg();
+  const { data: items = [] } = useQuery({
+    queryKey: ["low-stock-category", org],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("items").select("id,name,category,quantity,min_quantity,unit").eq("org", org).order("name");
+      if (error) throw error; return data as any[];
+    },
+  });
+
+  const low = items.filter((i: any) => (i.quantity ?? 0) <= (i.min_quantity ?? 0));
+
+  // Group low stock items by category
+  const grouped = useMemo(() => {
+    const g = new Map<string, any[]>();
+    for (const i of low) {
+      const c = i.category ?? "Uncategorized";
+      if (!g.has(c)) g.set(c, []);
+      g.get(c)!.push(i);
+    }
+    return Array.from(g.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [low]);
+
+  if (grouped.length === 0) {
+    return (
+      <section className="rounded-xl border border-emerald-200/60 bg-emerald-50/50 p-5 shadow-sm">
+        <div className="flex items-center gap-2.5 mb-4">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100">
+            <Package className="h-4 w-4 text-emerald-600" />
+          </div>
+          <h2 className="font-display text-lg font-semibold">Low Stock by Category</h2>
+        </div>
+        <div className="text-center text-sm text-emerald-700">
+          No low stock items.
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="rounded-xl border bg-card p-5 shadow-sm">
+      <div className="mb-4 flex items-center gap-2.5">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-100">
+          <AlertTriangle className="h-4 w-4 text-red-600" />
+        </div>
+        <h2 className="font-display text-lg font-semibold">Low Stock by Category</h2>
+      </div>
+      <div className="space-y-3">
+        {grouped.map(([cat, list]) => {
+          const catLowCount = list.length;
+          return (
+            <div key={cat} className="rounded-md border border-red-100/50 bg-red-50/40">
+              <div className="flex items-center justify-between border-b border-red-100/50 px-3 py-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-red-700">{cat}</span>
+                <span className="text-xs text-red-600">{catLowCount} item{catLowCount !== 1 ? "s" : ""}</span>
+              </div>
+              <SimpleTable
+                columns={["Item", "Available", "Minimum"]}
+                rows={list.map((i: any) => [i.name, `${i.quantity ?? 0} ${i.unit || "units"}`, `${i.min_quantity ?? 0} ${i.unit || "units"}`])}
+              />
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

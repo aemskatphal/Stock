@@ -567,69 +567,57 @@ function IssuePage() {
                       return (
                         <div
                           key={lIdx}
-                          className="flex flex-col gap-2 sm:flex-row sm:items-end border rounded-lg p-2"
+                          className="grid gap-2 sm:grid-cols-[3fr_1fr_1fr_120px_90px_auto] items-end border rounded-lg p-2"
                         >
-                          <div className="flex flex-col gap-1 flex-1 min-w-0">
-                            <L t="Material *">
-                              <select
-                                value={line.item_id}
-                                onChange={(e) =>
-                                  setLineField(pIdx, lIdx, "item_id", e.target.value)
-                                }
-                                className="block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                              >
-                                <option value="">Select material…</option>
-                                {items.map((it: any) => (
-                                  <option key={it.id} value={it.id} disabled={it.quantity === 0}>
-                                    {it.name}
-                                    {it.unit ? ` (${it.unit})` : ""} — avail {it.quantity}
-                                  </option>
-                                ))}
-                              </select>
-                            </L>
-                          </div>
-                          <div className="flex flex-col gap-1 w-[150px] min-w-0">
-                            <L t="Department / Class">
-                              <Inp
-                                v={line.department}
-                                on={(v: string) => setLineField(pIdx, lIdx, "department", v)}
-                                className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                              />
-                            </L>
-                          </div>
-                          <div className="flex flex-col gap-1 w-[150px] min-w-0">
-                            <L t="Indent Book Number *">
-                              <Inp
-                                v={line.indent_number}
-                                on={(v: string) => setLineField(pIdx, lIdx, "indent_number", v)}
-                                className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                              />
-                            </L>
-                          </div>
-                          <div className="flex flex-col gap-1 w-[120px] min-w-0">
-                            <L t="Manual date">
-                              <input
-                                type="date"
-                                value={line.manual_date}
-                                onChange={(e) =>
-                                  setLineField(pIdx, lIdx, "manual_date", e.target.value)
-                                }
-                                className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                              />
-                            </L>
-                          </div>
-                          <div className="flex flex-col gap-1 w-[90px] min-w-0">
-                            <L t="Qty">
-                              <Inp
-                                type="number"
-                                min={1}
-                                max={item?.quantity}
-                                v={String(line.quantity)}
-                                on={(v: string) => setLineField(pIdx, lIdx, "quantity", v)}
-                                className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                              />
-                            </L>
-                          </div>
+                          <L t="Material *">
+                            <select
+                              value={line.item_id}
+                              onChange={(e) => setLineField(pIdx, lIdx, "item_id", e.target.value)}
+                              className="block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                            >
+                              <option value="">Select material…</option>
+                              {items.map((it: any) => (
+                                <option key={it.id} value={it.id} disabled={it.quantity === 0}>
+                                  {it.name}
+                                  {it.unit ? ` (${it.unit})` : ""} — avail {it.quantity}
+                                </option>
+                              ))}
+                            </select>
+                          </L>
+                          <L t="Department / Class">
+                            <Inp
+                              v={line.department}
+                              on={(v: string) => setLineField(pIdx, lIdx, "department", v)}
+                              className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                            />
+                          </L>
+                          <L t="Indent Book Number *">
+                            <Inp
+                              v={line.indent_number}
+                              on={(v: string) => setLineField(pIdx, lIdx, "indent_number", v)}
+                              className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                            />
+                          </L>
+                          <L t="Manual date">
+                            <input
+                              type="date"
+                              value={line.manual_date}
+                              onChange={(e) =>
+                                setLineField(pIdx, lIdx, "manual_date", e.target.value)
+                              }
+                              className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                            />
+                          </L>
+                          <L t="Qty">
+                            <Inp
+                              type="number"
+                              min={1}
+                              max={item?.quantity}
+                              v={String(line.quantity)}
+                              on={(v: string) => setLineField(pIdx, lIdx, "quantity", v)}
+                              className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                            />
+                          </L>
                           {person.lines.length > 1 && (
                             <button
                               type="button"

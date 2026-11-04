@@ -398,7 +398,7 @@ function IssuePage() {
   const current = items.find((i: any) => i.id === f.item_id);
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-5xl">
       <header className="mb-5">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {meta.name}
@@ -567,7 +567,7 @@ function IssuePage() {
                       return (
                         <div
                           key={lIdx}
-                          className="grid gap-2 sm:grid-cols-[3fr_1fr_1fr_120px_90px_auto] items-end border rounded-lg p-2"
+                          className="grid gap-2 sm:grid-cols-[2fr_3cm_3cm_3cm_3cm_auto] items-end border rounded-lg p-2"
                         >
                           <L t="Material *">
                             <select

@@ -843,7 +843,7 @@ function DailyIconCards({ appliedFrom, appliedTo }: { appliedFrom: string; appli
   const { current: org, meta } = useOrg();
   const fromIso = new Date(appliedFrom + "T00:00:00").toISOString();
   const toIso = new Date(appliedTo + "T23:59:59").toISOString();
-  const [open, setOpen] = useState<null | "used" | "order" | "items">(null);
+  const [open, setOpen] = useState<null | "used" | "order" | "items" | "low">(null);
 
   const { data: used = [] } = useQuery({
     queryKey: ["icon-used", org, fromIso, toIso],
@@ -886,6 +886,18 @@ function DailyIconCards({ appliedFrom, appliedTo }: { appliedFrom: string; appli
   const usedTotal = Math.max(0, used.reduce((s, r) => s + (r.quantity ?? 0), 0) - returnsTotal);
   const orderTotal = orders.reduce((s, r) => s + (r.quantity ?? 0), 0);
   const totalItems = items.length;
+  const lowItems = items.filter((i: any) => (i.quantity ?? 0) <= (i.min_quantity ?? 0)).length;
+
+  const lowItemsByCategory = useMemo(() => {
+    const g = new Map<string, any[]>();
+    for (const i of items) {
+      if ((i.quantity ?? 0) > (i.min_quantity ?? 0)) continue;
+      const c = i.category ?? "Uncategorized";
+      if (!g.has(c)) g.set(c, []);
+      g.get(c)!.push(i);
+    }
+    return Array.from(g.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [items]);
 
   const usedAgg = useMemo(() => {
     const m = new Map<string, { name: string; category: string; unit: string | null; qty: number }>();
@@ -964,6 +976,13 @@ function DailyIconCards({ appliedFrom, appliedTo }: { appliedFrom: string; appli
           label="Different Items"
           onClick={() => setOpen("items")}
         />
+        <IconStatCard
+          iconBg="bg-red-500"
+          icon={<AlertTriangle className="h-6 w-6 text-white" />}
+          value={lowItems}
+          label="Low Stock"
+          onClick={() => setOpen("low")}
+        />
       </div>
 
       <Dialog open={open === "used"} onOpenChange={(o) => !o && setOpen(null)}>
@@ -1025,6 +1044,30 @@ function DailyIconCards({ appliedFrom, appliedTo }: { appliedFrom: string; appli
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Different Items by Category</DialogTitle></DialogHeader>
           <DifferentItemsByCategory groups={itemsByCategory} />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={open === "low"} onOpenChange={(o) => !o && setOpen(null)}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Low Stock Items — {rangeLabel}</DialogTitle></DialogHeader>
+          {lowItemsByCategory.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">All items are sufficiently stocked.</p>
+          ) : (
+            <div className="space-y-3">
+              {lowItemsByCategory.map(([cat, list]) => (
+                <div key={cat} className="rounded-md border border-red-100/50 bg-red-50/40">
+                  <div className="flex items-center justify-between border-b border-red-100/50 px-3 py-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-red-700">{cat}</span>
+                    <span className="text-xs text-red-600">{list.length} item{list.length !== 1 ? "s" : ""}</span>
+                  </div>
+                  <SimpleTable
+                    columns={["Item", "Available", "Minimum"]}
+                    rows={list.map((i: any) => [i.name, `${i.quantity ?? 0} ${i.unit || "units"}`, `${i.min_quantity ?? 0} ${i.unit || "units"}`])}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>

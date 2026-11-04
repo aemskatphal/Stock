@@ -69,7 +69,13 @@ function IssuePage() {
     manual_date: string;
     purpose: string;
     description: string;
-    lines: { item_id: string; quantity: number }[];
+    lines: {
+      item_id: string;
+      quantity: number;
+      department: string;
+      indent_number: string;
+      manual_date: string;
+    }[];
   };
   const [people, setPeople] = useState<Person[]>([
     {
@@ -79,7 +85,15 @@ function IssuePage() {
       manual_date: today,
       purpose: "",
       description: "",
-      lines: [{ item_id: "", quantity: 1 }],
+      lines: [
+        {
+          item_id: "",
+          quantity: 1,
+          department: "",
+          indent_number: "",
+          manual_date: today,
+        },
+      ],
     },
   ]);
 
@@ -104,7 +118,15 @@ function IssuePage() {
           manual_date: today,
           purpose: prefill.purpose || "",
           description: prefill.description || "",
-          lines: [{ item_id: prefill.item_id || "", quantity: prefill.quantity }],
+          lines: [
+            {
+              item_id: prefill.item_id || "",
+              quantity: prefill.quantity,
+              department: prefill.department || "",
+              indent_number: prefill.indent_number || "",
+              manual_date: today,
+            },
+          ],
         },
       ]);
     }
@@ -123,13 +145,24 @@ function IssuePage() {
         manual_date: today,
         purpose: "",
         description: "",
-        lines: [{ item_id: "", quantity: 1 }],
+        lines: [
+          {
+            item_id: "",
+            quantity: 1,
+            department: "",
+            indent_number: "",
+            manual_date: today,
+          },
+        ],
       },
     ]);
   const removePerson = (i: number) => setPeople(people.filter((_, idx) => idx !== i));
   const addMaterialLine = (personIdx: number) => {
     const next = [...people];
-    next[personIdx].lines = [...next[personIdx].lines, { item_id: "", quantity: 1 }];
+    next[personIdx].lines = [
+      ...next[personIdx].lines,
+      { item_id: "", quantity: 1, department: "", indent_number: "", manual_date: today },
+    ];
     setPeople(next);
   };
   const removeMaterialLine = (personIdx: number, lineIdx: number) => {
@@ -145,14 +178,14 @@ function IssuePage() {
   const setLineField = (
     personIdx: number,
     lineIdx: number,
-    field: "item_id" | "quantity",
+    field: "item_id" | "quantity" | "department" | "indent_number" | "manual_date",
     v: string,
   ) => {
     const next = [...people];
     if (field === "quantity") {
       next[personIdx].lines[lineIdx].quantity = Math.max(1, Number(v) || 1);
     } else {
-      next[personIdx].lines[lineIdx].item_id = v;
+      next[personIdx].lines[lineIdx][field] = v;
     }
     setPeople(next);
   };
@@ -187,13 +220,13 @@ function IssuePage() {
           .insert({
             org,
             person_name: person.person_name.trim(),
-            department: person.department.trim() || null,
+            department: line.department.trim() || null,
             item_id: line.item_id,
             quantity: line.quantity,
             purpose: person.purpose.trim() || null,
             description: person.description.trim() || null,
-            indent_number: person.indent_number.trim(),
-            manual_date: person.manual_date || null,
+            indent_number: line.indent_number.trim(),
+            manual_date: line.manual_date || null,
             issued_by: user!.id,
             txn_number: "",
           })
@@ -218,9 +251,9 @@ function IssuePage() {
             item_name: itemName,
             unit: item?.unit || null,
             person_name: person.person_name.trim(),
-            department: person.department.trim() || null,
-            indent_number: person.indent_number.trim(),
-            manual_date: person.manual_date || null,
+            department: line.department.trim() || null,
+            indent_number: line.indent_number.trim(),
+            manual_date: line.manual_date || null,
           },
         });
       }
@@ -236,7 +269,15 @@ function IssuePage() {
         manual_date: today,
         purpose: "",
         description: "",
-        lines: [{ item_id: "", quantity: 1 }],
+        lines: [
+          {
+            item_id: "",
+            quantity: 1,
+            department: "",
+            indent_number: "",
+            manual_date: today,
+          },
+        ],
       },
     ]);
     toast.success(`Issued to ${issuedTo.filter((v, i, a) => a.indexOf(v) === i).join(", ")}`);
@@ -526,33 +567,69 @@ function IssuePage() {
                       return (
                         <div
                           key={lIdx}
-                          className="grid gap-2 sm:grid-cols-[1fr_100px_auto] items-end border rounded-lg p-2"
+                          className="flex flex-col gap-2 sm:flex-row sm:items-end border rounded-lg p-2"
                         >
-                          <L t="Material *">
-                            <select
-                              value={line.item_id}
-                              onChange={(e) => setLineField(pIdx, lIdx, "item_id", e.target.value)}
-                              className="block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                            >
-                              <option value="">Select material…</option>
-                              {items.map((it: any) => (
-                                <option key={it.id} value={it.id} disabled={it.quantity === 0}>
-                                  {it.name}
-                                  {it.unit ? ` (${it.unit})` : ""} — avail {it.quantity}
-                                </option>
-                              ))}
-                            </select>
-                          </L>
-                          <L t="Qty">
-                            <Inp
-                              type="number"
-                              min={1}
-                              max={item?.quantity}
-                              v={String(line.quantity)}
-                              on={(v: string) => setLineField(pIdx, lIdx, "quantity", v)}
-                              className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                            />
-                          </L>
+                          <div className="flex flex-col gap-1 flex-1 min-w-0">
+                            <L t="Material *">
+                              <select
+                                value={line.item_id}
+                                onChange={(e) =>
+                                  setLineField(pIdx, lIdx, "item_id", e.target.value)
+                                }
+                                className="block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                              >
+                                <option value="">Select material…</option>
+                                {items.map((it: any) => (
+                                  <option key={it.id} value={it.id} disabled={it.quantity === 0}>
+                                    {it.name}
+                                    {it.unit ? ` (${it.unit})` : ""} — avail {it.quantity}
+                                  </option>
+                                ))}
+                              </select>
+                            </L>
+                          </div>
+                          <div className="flex flex-col gap-1 w-[150px] min-w-0">
+                            <L t="Department / Class">
+                              <Inp
+                                v={line.department}
+                                on={(v: string) => setLineField(pIdx, lIdx, "department", v)}
+                                className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                              />
+                            </L>
+                          </div>
+                          <div className="flex flex-col gap-1 w-[150px] min-w-0">
+                            <L t="Indent Book Number *">
+                              <Inp
+                                v={line.indent_number}
+                                on={(v: string) => setLineField(pIdx, lIdx, "indent_number", v)}
+                                className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                              />
+                            </L>
+                          </div>
+                          <div className="flex flex-col gap-1 w-[120px] min-w-0">
+                            <L t="Manual date">
+                              <input
+                                type="date"
+                                value={line.manual_date}
+                                onChange={(e) =>
+                                  setLineField(pIdx, lIdx, "manual_date", e.target.value)
+                                }
+                                className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                              />
+                            </L>
+                          </div>
+                          <div className="flex flex-col gap-1 w-[90px] min-w-0">
+                            <L t="Qty">
+                              <Inp
+                                type="number"
+                                min={1}
+                                max={item?.quantity}
+                                v={String(line.quantity)}
+                                on={(v: string) => setLineField(pIdx, lIdx, "quantity", v)}
+                                className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                              />
+                            </L>
+                          </div>
                           {person.lines.length > 1 && (
                             <button
                               type="button"

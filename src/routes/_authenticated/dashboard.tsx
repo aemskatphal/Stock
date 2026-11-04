@@ -120,9 +120,6 @@ function Dashboard() {
         <DailyIconCards appliedFrom={appliedFrom} appliedTo={appliedTo} />
       </div>
 
-      {/* Low Stock by Category */}
-      <LowStockByCategoryCard />
-
       {/* Low Stock Alerts */}
       <LowStockAlertsCard />
 
@@ -877,7 +874,7 @@ function DailyIconCards({ appliedFrom, appliedTo }: { appliedFrom: string; appli
     queryKey: ["icon-items-full", org],
     queryFn: async () => {
       const { data, error } = await (supabase.from("items")
-        .select("id,name,category,quantity,unit").eq("org", org) as any).order("name");
+        .select("id,name,category,quantity,unit,min_quantity").eq("org", org) as any).order("name");
       if (error) throw error; return data as any[];
     },
   });
@@ -1215,77 +1212,6 @@ function LowStockAlertsCard() {
           )}
         </>
       )}
-    </section>
-  );
-}
-
-// ============================================================
-// Low Stock by Category card
-// ============================================================
-function LowStockByCategoryCard() {
-  const { current: org } = useOrg();
-  const { data: items = [] } = useQuery({
-    queryKey: ["low-stock-category", org],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("items").select("id,name,category,quantity,min_quantity,unit").eq("org", org).order("name");
-      if (error) throw error; return data as any[];
-    },
-  });
-
-  const low = items.filter((i: any) => (i.quantity ?? 0) <= (i.min_quantity ?? 0));
-
-  // Group low stock items by category
-  const grouped = useMemo(() => {
-    const g = new Map<string, any[]>();
-    for (const i of low) {
-      const c = i.category ?? "Uncategorized";
-      if (!g.has(c)) g.set(c, []);
-      g.get(c)!.push(i);
-    }
-    return Array.from(g.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [low]);
-
-  if (grouped.length === 0) {
-    return (
-      <section className="rounded-xl border border-emerald-200/60 bg-emerald-50/50 p-5 shadow-sm">
-        <div className="flex items-center gap-2.5 mb-4">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100">
-            <Package className="h-4 w-4 text-emerald-600" />
-          </div>
-          <h2 className="font-display text-lg font-semibold">Low Stock by Category</h2>
-        </div>
-        <div className="text-center text-sm text-emerald-700">
-          No low stock items.
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="rounded-xl border bg-card p-5 shadow-sm">
-      <div className="mb-4 flex items-center gap-2.5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-100">
-          <AlertTriangle className="h-4 w-4 text-red-600" />
-        </div>
-        <h2 className="font-display text-lg font-semibold">Low Stock by Category</h2>
-      </div>
-      <div className="space-y-3">
-        {grouped.map(([cat, list]) => {
-          const catLowCount = list.length;
-          return (
-            <div key={cat} className="rounded-md border border-red-100/50 bg-red-50/40">
-              <div className="flex items-center justify-between border-b border-red-100/50 px-3 py-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-red-700">{cat}</span>
-                <span className="text-xs text-red-600">{catLowCount} item{catLowCount !== 1 ? "s" : ""}</span>
-              </div>
-              <SimpleTable
-                columns={["Item", "Available", "Minimum"]}
-                rows={list.map((i: any) => [i.name, `${i.quantity ?? 0} ${i.unit || "units"}`, `${i.min_quantity ?? 0} ${i.unit || "units"}`])}
-              />
-            </div>
-          );
-        })}
-      </div>
     </section>
   );
 }

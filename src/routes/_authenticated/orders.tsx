@@ -8,6 +8,7 @@ import { Trash2, Plus, Check } from "lucide-react";
 import { usePagination, PageSizeSelect, PaginationBar } from "@/lib/pagination";
 import { logAudit } from "@/lib/audit";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { MasterNamePicker } from "@/components/MasterNamePicker";
 
 export const Route = createFileRoute("/_authenticated/orders")({
   head: () => ({ meta: [{ title: "Order Stock — AEMS Stock" }] }),
@@ -44,15 +45,6 @@ function OrdersPage() {
     supplier: "",
     budget_price: "" as string,
     notes: "",
-  });
-
-  const { data: categories = [] } = useQuery({
-    queryKey: ["categories", org],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any).from("categories").select("name").eq("org", org).order("name");
-      if (error) throw error;
-      return (data as any[]).map((r) => r.name as string);
-    },
   });
 
   const { data = [], isLoading } = useQuery<OrderRow[]>({
@@ -145,14 +137,19 @@ function OrdersPage() {
           <input value={f.item_name} onChange={(e) => setF({ ...f, item_name: e.target.value })}
             className="mt-1 block w-full rounded border bg-background px-3 py-2 text-sm" required />
         </label>
-        <label className="block text-sm">
+        <div>
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Category</span>
-          <input list="order-categories" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}
-            className="mt-1 block w-full rounded border bg-background px-3 py-2 text-sm" placeholder="e.g. Books" />
-          <datalist id="order-categories">
-            {categories.map((c) => <option key={c} value={c} />)}
-          </datalist>
-        </label>
+          <MasterNamePicker
+            org={org}
+            table="categories"
+            label="Category"
+            plural="categories"
+            value={f.category}
+            onChange={(v: string) => setF({ ...f, category: v })}
+            placeholder="Search or add category…"
+            auditAction="create_category"
+          />
+        </div>
         <label className="block text-sm">
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Quantity *</span>
           <input type="number" min={1} value={f.quantity}
@@ -165,11 +162,19 @@ function OrdersPage() {
             onChange={(e) => setF({ ...f, order_date: e.target.value })}
             className="mt-1 block w-full rounded border bg-background px-3 py-2 text-sm" />
         </label>
-        <label className="block text-sm">
+        <div>
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Supplier</span>
-          <input value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })}
-            className="mt-1 block w-full rounded border bg-background px-3 py-2 text-sm" />
-        </label>
+          <MasterNamePicker
+            org={org}
+            table="suppliers"
+            label="Supplier"
+            plural="suppliers"
+            value={f.supplier}
+            onChange={(v: string) => setF({ ...f, supplier: v })}
+            placeholder="Search or add supplier…"
+            auditAction="create_supplier"
+          />
+        </div>
         <label className="block text-sm">
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Budget price (₹)</span>
           <input type="number" step="0.01" min={0} value={f.budget_price}

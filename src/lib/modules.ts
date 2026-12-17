@@ -4,6 +4,7 @@ import type { Org } from "./department";
 
 export type ModuleKey =
   | "dashboard"
+  | "master"
   | "stock"
   | "purchases"
   | "issue"
@@ -15,6 +16,7 @@ export type ModuleKey =
 
 export const MODULES: { key: ModuleKey; label: string; to: string }[] = [
   { key: "dashboard", label: "Dashboard", to: "/dashboard" },
+  { key: "master", label: "Master", to: "/master" },
   { key: "stock", label: "Stock", to: "/stock" },
   { key: "purchases", label: "Purchases", to: "/purchases" },
   { key: "issue", label: "Issue material", to: "/issue" },

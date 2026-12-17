@@ -8,6 +8,7 @@ import type { StickerData } from "@/components/IssueSticker";
 import { COLLEGE_LOGO_URL } from "@/lib/college";
 import { useOrg, ORG_META } from "@/lib/department";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { DepartmentPicker } from "@/components/DepartmentPicker";
 import { Minus, Plus, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/issue")({
@@ -437,7 +438,11 @@ function IssuePage() {
               <Inp v={f.person_name} on={(v: string) => setF({ ...f, person_name: v })} />
             </L>
             <L t="Department / Class">
-              <Inp v={f.department} on={(v: string) => setF({ ...f, department: v })} />
+              <DepartmentPicker
+                org={org}
+                value={f.department}
+                onChange={(v: string) => setF({ ...f, department: v })}
+              />
             </L>
             <L t="Indent Book Number *">
               <Inp v={f.indent_number} on={(v: string) => setF({ ...f, indent_number: v })} />
@@ -563,10 +568,10 @@ function IssuePage() {
                             </select>
                           </L>
                           <L t="Department / Class">
-                            <Inp
-                              v={line.department}
-                              on={(v: string) => setLineField(pIdx, lIdx, "department", v)}
-                              className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
+                            <DepartmentPicker
+                              org={org}
+                              value={line.department}
+                              onChange={(v: string) => setLineField(pIdx, lIdx, "department", v)}
                             />
                           </L>
                           <L t="Indent Book Number *">

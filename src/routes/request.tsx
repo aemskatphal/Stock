@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { ORG_META, ORG_LIST, type Org } from "@/lib/department";
+import { DepartmentPicker } from "@/components/DepartmentPicker";
 
 export const Route = createFileRoute("/request")({
   head: () => ({
@@ -117,8 +118,14 @@ function PublicRequest() {
               className="input" placeholder="e.g. Rahul Patil" />
           </Field>
           <Field label="Sub-department / Class">
-            <input value={form.department} onChange={(e)=>setForm({...form, department: e.target.value})}
-              className="input" placeholder="e.g. Class 8-A" />
+            <DepartmentPicker
+              org={org}
+              value={form.department}
+              onChange={(v)=>setForm({...form, department: v})}
+              placeholder="Search or select…"
+              allowAdd={false}
+              className="w-full"
+            />
           </Field>
           <Field label="Purpose">
             <input value={form.purpose} onChange={(e)=>setForm({...form, purpose: e.target.value})}

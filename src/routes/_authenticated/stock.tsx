@@ -16,6 +16,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  Search,
 } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv, downloadXls, downloadPdf } from "@/lib/exporters";
@@ -25,6 +26,8 @@ import { logAudit } from "@/lib/audit";
 import { useServerFn } from "@tanstack/react-start";
 import { deleteItem as deleteItemServerFn } from "@/lib/stock.functions";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { MasterNamePicker } from "@/components/MasterNamePicker";
+import { useMasterNames } from "@/lib/useMasterNames";
 
 export const Route = createFileRoute("/_authenticated/stock")({
   head: () => ({ meta: [{ title: "Stock — AEMS Stock" }] }),
@@ -96,14 +99,7 @@ function StockPage() {
     return p?.full_name || p?.email || "—";
   };
 
-  const { data: categories = [] } = useQuery({
-    queryKey: ["categories", org],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any).from("categories").select("*").eq("org", org).order("name");
-      if (error) throw error;
-      return data as { id: string; name: string }[];
-    },
-  });
+  const { data: categories = [] } = useMasterNames("categories", org);
 
   const filtered = useMemo(() => (items as any[]).filter((i) => {
     if (catFilter && i.category !== catFilter) return false;
@@ -420,7 +416,6 @@ function StockPage() {
         <ItemDialog
           org={org}
           item={editing}
-          categories={categories}
           onClose={() => {
             setAdding(false);
             setEditing(null);
@@ -430,7 +425,6 @@ function StockPage() {
       {bulkAdding && (
         <BulkItemDialog
           org={org}
-          categories={categories}
           onClose={() => setBulkAdding(false)}
         />
       )}
@@ -442,7 +436,7 @@ function StockPage() {
   );
 }
 
-function ItemDialog({ org, item, categories, onClose }: { org: string; item: any | null; categories: { id: string; name: string }[]; onClose: () => void }) {
+function ItemDialog({ org, item, onClose }: { org: string; item: any | null; onClose: () => void }) {
   const qc = useQueryClient();
   const today = new Date().toISOString().slice(0, 10);
   const [f, setF] = useState({
@@ -458,15 +452,10 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
     logbook_number: item?.logbook_number ?? "" as string | number,
     purchase_price: "" as string | number,
   });
-  const [newCat, setNewCat] = useState("");
   const [newUnit, setNewUnit] = useState("");
   const [addingUnit, setAddingUnit] = useState(false);
   const [unitSearch, setUnitSearch] = useState("");
   const [unitOpen, setUnitOpen] = useState(false);
-  const [newSupplier, setNewSupplier] = useState("");
-  const [addingSupplier, setAddingSupplier] = useState(false);
-  const [supplierSearch, setSupplierSearch] = useState("");
-  const [supplierOpen, setSupplierOpen] = useState(false);
   const [billFile, setBillFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -483,31 +472,6 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
     !unitSearch ? true : u.name.toLowerCase().includes(unitSearch.toLowerCase()),
   );
 
-  const { data: suppliersList = [] } = useQuery({
-    queryKey: ["suppliers", org],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any).from("suppliers").select("id,name").eq("org", org).order("name");
-      if (error) return [] as { id: string; name: string }[];
-      return data as { id: string; name: string }[];
-    },
-  });
-
-  const filteredSuppliers = (suppliersList as { id: string; name: string }[]).filter((s) =>
-    !supplierSearch ? true : s.name.toLowerCase().includes(supplierSearch.toLowerCase()),
-  );
-
-  async function addCategory() {
-    const name = newCat.trim();
-    if (!name) return;
-    const { error } = await (supabase as any).from("categories").insert({ name, org });
-    if (error) return toast.error(error.message);
-    await logAudit("create_category", name, { name });
-    toast.success("Category added");
-    setF({ ...f, category: name });
-    setNewCat("");
-    qc.invalidateQueries({ queryKey: ["categories"] });
-  }
-
   async function addUnit() {
     const name = newUnit.trim();
     if (!name) return;
@@ -520,20 +484,6 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
     setNewUnit("");
     setAddingUnit(false);
     qc.invalidateQueries({ queryKey: ["units", org] });
-  }
-
-  async function addSupplier() {
-    const name = newSupplier.trim();
-    if (!name) return;
-    const { error } = await (supabase as any).from("suppliers").insert({ name, org });
-    if (error) return toast.error(error.message);
-    await logAudit("create_supplier", name, { name });
-    toast.success("Supplier added");
-    setF({ ...f, supplier: name });
-    setSupplierSearch(name);
-    setNewSupplier("");
-    setAddingSupplier(false);
-    qc.invalidateQueries({ queryKey: ["suppliers", org] });
   }
 
   async function save(e: React.FormEvent) {
@@ -633,15 +583,18 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
         <div className="mt-4 grid gap-3">
           <Lbl t="Item name *"><input required value={f.name} onChange={e=>setF({...f, name:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
           <Lbl t="Category">
-            <select value={f.category} onChange={e=>setF({...f, category:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40">
-              <option value="">— None —</option>
-              {categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-            </select>
+            <MasterNamePicker
+              org={org}
+              table="categories"
+              label="Category"
+              plural="categories"
+              value={f.category}
+              onChange={(v: string) => setF({ ...f, category: v })}
+              placeholder="Search or add category…"
+              className="w-full"
+              auditAction="create_category"
+            />
           </Lbl>
-          <div className="flex gap-2">
-            <input value={newCat} onChange={e=>setNewCat(e.target.value)} placeholder="Create new category" className="flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
-            <button type="button" onClick={addCategory} className="rounded-md border px-3 text-sm">Add</button>
-          </div>
           <div className="grid grid-cols-[1fr_120px] gap-3">
             <div>
               <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Unit *</span>
@@ -682,43 +635,19 @@ function ItemDialog({ org, item, categories, onClose }: { org: string; item: any
             </div>
             <Lbl t="Quantity *"><input type="number" min={0} step="0.001" required value={f.quantity} onChange={e=>setF({...f, quantity:Number(e.target.value)})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
           </div>
-          <div>
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Supplier name</span>
-              <div className="relative mt-1 flex gap-2">
-                <div className="relative flex-1">
-                  <input
-                    value={supplierSearch || f.supplier}
-                    onFocus={() => setSupplierOpen(true)}
-                    onChange={(e) => { setSupplierSearch(e.target.value); setF({ ...f, supplier: "" }); setSupplierOpen(true); }}
-                    onBlur={() => setTimeout(() => setSupplierOpen(false), 150)}
-                    placeholder="Search supplier…"
-                    className="!mt-0 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                  />
-                  {supplierOpen && filteredSuppliers.length > 0 && (
-                    <ul className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-md border bg-card shadow-lg">
-                      {filteredSuppliers.map((s) => (
-                        <li key={s.id}>
-                          <button
-                            type="button"
-                            onMouseDown={(e) => { e.preventDefault(); setF({ ...f, supplier: s.name }); setSupplierSearch(s.name); setSupplierOpen(false); }}
-                            className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
-                          >{s.name}</button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <button type="button" onClick={() => setAddingSupplier((v) => !v)} title="Create new supplier" className="rounded-md border px-2 text-sm">
-                  <Plus className="h-4 w-4" />
-                </button>
-              </div>
-              {addingSupplier && (
-                <div className="mt-2 flex gap-2">
-                  <input value={newSupplier} onChange={(e) => setNewSupplier(e.target.value)} placeholder="New supplier name" className="!mt-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
-                  <button type="button" onClick={addSupplier} className="rounded-md border px-3 text-sm">Add</button>
-                </div>
-              )}
-            </div>
+          <Lbl t="Supplier name">
+            <MasterNamePicker
+              org={org}
+              table="suppliers"
+              label="Supplier"
+              plural="suppliers"
+              value={f.supplier}
+              onChange={(v: string) => setF({ ...f, supplier: v })}
+              placeholder="Search or add supplier…"
+              className="w-full"
+              auditAction="create_supplier"
+            />
+          </Lbl>
           <div className="grid grid-cols-2 gap-3">
             <Lbl t="Manual date"><input type="date" value={f.manual_date} onChange={e=>setF({...f, manual_date:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
             <Lbl t="Bill number"><input value={f.bill_number} onChange={e=>setF({...f, bill_number:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
@@ -761,10 +690,6 @@ function AddStockDialog({ org, item, onClose }: { org: string; item: any; onClos
   const [unitOpen, setUnitOpen] = useState(false);
   const [addingUnit, setAddingUnit] = useState(false);
   const [newUnit, setNewUnit] = useState("");
-  const [newSupplier, setNewSupplier] = useState("");
-  const [addingSupplier, setAddingSupplier] = useState(false);
-  const [supplierSearch, setSupplierSearch] = useState(item.supplier ?? "");
-  const [supplierOpen, setSupplierOpen] = useState(false);
 
   const { data: units = [] } = useQuery({
     queryKey: ["units", org],
@@ -776,18 +701,6 @@ function AddStockDialog({ org, item, onClose }: { org: string; item: any; onClos
   });
   const filteredUnits = (units as { id: string; name: string }[]).filter((u) =>
     !unitSearch ? true : u.name.toLowerCase().includes(unitSearch.toLowerCase()),
-  );
-
-  const { data: suppliersList = [] } = useQuery({
-    queryKey: ["suppliers", org],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any).from("suppliers").select("id,name").eq("org", org).order("name");
-      if (error) return [] as { id: string; name: string }[];
-      return data as { id: string; name: string }[];
-    },
-  });
-  const filteredSuppliers = (suppliersList as { id: string; name: string }[]).filter((s) =>
-    !supplierSearch ? true : s.name.toLowerCase().includes(supplierSearch.toLowerCase()),
   );
 
   async function addUnit() {
@@ -802,20 +715,6 @@ function AddStockDialog({ org, item, onClose }: { org: string; item: any; onClos
     setNewUnit("");
     setAddingUnit(false);
     qc.invalidateQueries({ queryKey: ["units", org] });
-  }
-
-  async function addSupplier() {
-    const name = newSupplier.trim();
-    if (!name) return;
-    const { error } = await (supabase as any).from("suppliers").insert({ name, org });
-    if (error) return toast.error(error.message);
-    await logAudit("create_supplier", name, { name });
-    toast.success("Supplier added");
-    setF({ ...f, supplier: name });
-    setSupplierSearch(name);
-    setNewSupplier("");
-    setAddingSupplier(false);
-    qc.invalidateQueries({ queryKey: ["suppliers", org] });
   }
 
   async function save(e: React.FormEvent) {
@@ -916,43 +815,19 @@ function AddStockDialog({ org, item, onClose }: { org: string; item: any; onClos
             </div>
             <Lbl t="Quantity added *"><input required type="number" min={0} step="0.001" value={f.quantity} onChange={e=>setF({...f, quantity:Number(e.target.value)})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
           </div>
-          <div>
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Supplier</span>
-              <div className="relative mt-1 flex gap-2">
-                <div className="relative flex-1">
-                  <input
-                    value={supplierSearch || f.supplier}
-                    onFocus={() => setSupplierOpen(true)}
-                    onChange={(e) => { setSupplierSearch(e.target.value); setF({ ...f, supplier: "" }); setSupplierOpen(true); }}
-                    onBlur={() => setTimeout(() => setSupplierOpen(false), 150)}
-                    placeholder="Search supplier…"
-                    className="!mt-0 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-                  />
-                  {supplierOpen && filteredSuppliers.length > 0 && (
-                    <ul className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-md border bg-card shadow-lg">
-                      {filteredSuppliers.map((s) => (
-                        <li key={s.id}>
-                          <button
-                            type="button"
-                            onMouseDown={(e) => { e.preventDefault(); setF({ ...f, supplier: s.name }); setSupplierSearch(s.name); setSupplierOpen(false); }}
-                            className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
-                          >{s.name}</button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <button type="button" onClick={() => setAddingSupplier((v) => !v)} title="Create new supplier" className="rounded-md border px-2 text-sm">
-                  <Plus className="h-4 w-4" />
-                </button>
-              </div>
-              {addingSupplier && (
-                <div className="mt-2 flex gap-2">
-                  <input value={newSupplier} onChange={(e) => setNewSupplier(e.target.value)} placeholder="New supplier name" className="!mt-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
-                  <button type="button" onClick={addSupplier} className="rounded-md border px-3 text-sm">Add</button>
-                </div>
-              )}
-            </div>
+          <Lbl t="Supplier">
+            <MasterNamePicker
+              org={org}
+              table="suppliers"
+              label="Supplier"
+              plural="suppliers"
+              value={f.supplier}
+              onChange={(v: string) => setF({ ...f, supplier: v })}
+              placeholder="Search or add supplier…"
+              className="w-full"
+              auditAction="create_supplier"
+            />
+          </Lbl>
           <div className="grid grid-cols-2 gap-3">
             <Lbl t="Purchase date *"><input required type="date" value={f.purchase_date} onChange={e=>setF({...f, purchase_date:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
             <Lbl t="Purchase price"><input type="number" step="0.01" min={0} value={f.purchase_price} onChange={e=>setF({...f, purchase_price:e.target.value})} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2 placeholder:text-muted-foreground/40" /></Lbl>
@@ -981,7 +856,7 @@ interface BulkItemRow {
   purchase_price: string;
 }
 
-function BulkItemDialog({ org, categories, onClose }: { org: string; categories: { id: string; name: string }[]; onClose: () => void }) {
+function BulkItemDialog({ org, onClose }: { org: string; onClose: () => void }) {
   const qc = useQueryClient();
   const today = new Date().toISOString().slice(0, 10);
   const [category, setCategory] = useState("");
@@ -994,15 +869,10 @@ function BulkItemDialog({ org, categories, onClose }: { org: string; categories:
   const [billFile, setBillFile] = useState<File | null>(null);
   const [rows, setRows] = useState<BulkItemRow[]>([{ name: "", quantity: 1, purchase_price: "" }]);
   const [busy, setBusy] = useState(false);
-  const [newCat, setNewCat] = useState("");
   const [newUnit, setNewUnit] = useState("");
   const [addingUnit, setAddingUnit] = useState(false);
   const [unitSearch, setUnitSearch] = useState("");
   const [unitOpen, setUnitOpen] = useState(false);
-  const [newSupplier, setNewSupplier] = useState("");
-  const [addingSupplier, setAddingSupplier] = useState(false);
-  const [supplierSearch, setSupplierSearch] = useState("");
-  const [supplierOpen, setSupplierOpen] = useState(false);
 
   const { data: units = [] } = useQuery({
     queryKey: ["units", org],
@@ -1016,30 +886,6 @@ function BulkItemDialog({ org, categories, onClose }: { org: string; categories:
     !unitSearch ? true : u.name.toLowerCase().includes(unitSearch.toLowerCase()),
   );
 
-  const { data: suppliersList = [] } = useQuery({
-    queryKey: ["suppliers", org],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any).from("suppliers").select("id,name").eq("org", org).order("name");
-      if (error) return [] as { id: string; name: string }[];
-      return data as { id: string; name: string }[];
-    },
-  });
-  const filteredSuppliers = (suppliersList as { id: string; name: string }[]).filter((s) =>
-    !supplierSearch ? true : s.name.toLowerCase().includes(supplierSearch.toLowerCase()),
-  );
-
-  async function addCategory() {
-    const name = newCat.trim();
-    if (!name) return;
-    const { error } = await (supabase as any).from("categories").insert({ name, org });
-    if (error) return toast.error(error.message);
-    await logAudit("create_category", name, { name });
-    toast.success("Category added");
-    setCategory(name);
-    setNewCat("");
-    qc.invalidateQueries({ queryKey: ["categories"] });
-  }
-
   async function addUnit() {
     const name = newUnit.trim();
     if (!name) return;
@@ -1052,20 +898,6 @@ function BulkItemDialog({ org, categories, onClose }: { org: string; categories:
     setNewUnit("");
     setAddingUnit(false);
     qc.invalidateQueries({ queryKey: ["units", org] });
-  }
-
-  async function addSupplier() {
-    const name = newSupplier.trim();
-    if (!name) return;
-    const { error } = await (supabase as any).from("suppliers").insert({ name, org });
-    if (error) return toast.error(error.message);
-    await logAudit("create_supplier", name, { name });
-    toast.success("Supplier added");
-    setSupplier(name);
-    setSupplierSearch(name);
-    setNewSupplier("");
-    setAddingSupplier(false);
-    qc.invalidateQueries({ queryKey: ["suppliers", org] });
   }
 
   function updateRow(idx: number, field: keyof BulkItemRow, value: any) {
@@ -1177,18 +1009,31 @@ function BulkItemDialog({ org, categories, onClose }: { org: string; categories:
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Lbl t="Category">
-            <select value={category} onChange={e => setCategory(e.target.value)} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2">
-              <option value="">— None —</option>
-              {categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-            </select>
+            <MasterNamePicker
+              org={org}
+              table="categories"
+              label="Category"
+              plural="categories"
+              value={category}
+              onChange={(v: string) => setCategory(v)}
+              placeholder="Search or add category…"
+              className="w-full"
+              auditAction="create_category"
+            />
           </Lbl>
-          <div>
-            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Category (new)</span>
-            <div className="mt-1 flex gap-2">
-              <input value={newCat} onChange={e => setNewCat(e.target.value)} placeholder="Create new" className="flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
-              <button type="button" onClick={addCategory} className="rounded-md border px-3 text-sm">Add</button>
-            </div>
-          </div>
+          <Lbl t="Supplier">
+            <MasterNamePicker
+              org={org}
+              table="suppliers"
+              label="Supplier"
+              plural="suppliers"
+              value={supplier}
+              onChange={(v: string) => setSupplier(v)}
+              placeholder="Search or add supplier…"
+              className="w-full"
+              auditAction="create_supplier"
+            />
+          </Lbl>
         </div>
 
         <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_120px]">
@@ -1230,42 +1075,6 @@ function BulkItemDialog({ org, categories, onClose }: { org: string; categories:
           <Lbl t="Min stock">
             <input type="number" min={0} step="0.001" value={minQuantity} onChange={e => setMinQuantity(Number(e.target.value))} className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
           </Lbl>
-        </div>
-
-        <div className="mt-3">
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Supplier</span>
-          <div className="relative mt-1 flex gap-2">
-            <div className="relative flex-1">
-              <input
-                value={supplierSearch || supplier}
-                onFocus={() => setSupplierOpen(true)}
-                onChange={(e) => { setSupplierSearch(e.target.value); setSupplier(""); setSupplierOpen(true); }}
-                onBlur={() => setTimeout(() => setSupplierOpen(false), 150)}
-                placeholder="Search supplier…"
-                className="!mt-0 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
-              />
-              {supplierOpen && filteredSuppliers.length > 0 && (
-                <ul className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-md border bg-card shadow-lg">
-                  {filteredSuppliers.map((s) => (
-                    <li key={s.id}>
-                      <button
-                        type="button"
-                        onMouseDown={(e) => { e.preventDefault(); setSupplier(s.name); setSupplierSearch(s.name); setSupplierOpen(false); }}
-                        className="block w-full px-3 py-1.5 text-left text-sm hover:bg-muted"
-                      >{s.name}</button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <button type="button" onClick={() => setAddingSupplier(v => !v)} title="Create new supplier" className="rounded-md border px-2 text-sm"><Plus className="h-4 w-4" /></button>
-          </div>
-          {addingSupplier && (
-            <div className="mt-2 flex gap-2">
-              <input value={newSupplier} onChange={e => setNewSupplier(e.target.value)} placeholder="New supplier name" className="!mt-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2" />
-              <button type="button" onClick={addSupplier} className="rounded-md border px-3 text-sm">Add</button>
-            </div>
-          )}
         </div>
 
         <div className="mt-3 grid gap-3 sm:grid-cols-3">

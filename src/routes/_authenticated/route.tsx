@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState, redirect } 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useProfile } from "@/lib/use-auth";
-import { LayoutDashboard, Package, ClipboardPlus, History, Inbox, BarChart3, Users, LogOut, Menu, X, Link2, KeyRound, ShoppingCart, ChevronDown, Check, Undo2, ClipboardList, Settings } from "lucide-react";
+import { LayoutDashboard, Package, ClipboardPlus, History, Inbox, BarChart3, Users, LogOut, Menu, X, Link2, KeyRound, ShoppingCart, ChevronDown, Check, Undo2, ClipboardList, Settings, Database } from "lucide-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DepartmentContext, ORG_LIST, ORG_META, type Org, type DeptCtx } from "@/lib/department";
@@ -22,6 +22,7 @@ export const Route = createFileRoute("/_authenticated")({
 
 const nav = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/master", label: "Master", icon: Database },
   { to: "/stock", label: "Stock", icon: Package },
   { to: "/purchases", label: "Purchases", icon: ShoppingCart },
   { to: "/issue", label: "Issue Material", icon: ClipboardPlus },
@@ -119,7 +120,7 @@ function AppLayout() {
   useEffect(() => {
     if (adminLoading || profileLoading) return;
     if (isAdmin) return;
-    const key = pathname.slice(1) as ModuleKey;
+    const key = pathname.split("/")[1] as ModuleKey;
     if (!key) return;
     if (pathname === "/users" || pathname === "/settings") return;
     if (!allowed.has(key)) {
@@ -153,9 +154,10 @@ function AppLayout() {
     catch { toast.info(url); }
   }
 
-  const currentLabel =
-    [...nav, ...adminNav].find((n) => n.to === pathname)?.label ??
-    (pathname === "/settings" ? "Settings" : "Dashboard");
+  const currentLabel = pathname.startsWith("/master")
+    ? "Master"
+    : [...nav, ...adminNav].find((n) => n.to === pathname)?.label ??
+      (pathname === "/settings" ? "Settings" : "Dashboard");
 
   const SideNav = (
     <nav className="flex h-full flex-col">
@@ -174,7 +176,7 @@ function AppLayout() {
       <div className="flex-1 overflow-y-auto px-3 py-4">
         <div className="space-y-0.5">
           {nav.filter((n) => allowed.has(n.to.slice(1) as any)).map((n) => (
-            <NavItem key={n.to} {...n} active={pathname === n.to} badge={n.to === "/requests" ? pendingCount : undefined} />
+            <NavItem key={n.to} {...n} active={pathname === n.to || pathname.startsWith(`${n.to}/`)} badge={n.to === "/requests" ? pendingCount : undefined} />
           ))}
         </div>
         {isAdmin && (

@@ -477,12 +477,11 @@ function IssuePage() {
               </select>
             </L>
             <L
-              t={`Quantity ${current?.unit ? `(${current.unit}) ` : ""}* ${current ? `— max ${current.quantity}` : ""}`}
+              t={`Quantity ${current?.unit ? `(${current.unit}) ` : ""}* ${current ? `— available ${current.quantity}` : ""}`}
             >
               <Inp
                 type="number"
                 min={1}
-                max={current?.quantity}
                 v={f.quantity}
                 on={(v: string) => setF({ ...f, quantity: Math.max(1, Number(v) || 1) })}
               />
@@ -595,7 +594,6 @@ function IssuePage() {
                             <Inp
                               type="number"
                               min={1}
-                              max={item?.quantity}
                               v={String(line.quantity)}
                               on={(v: string) => setLineField(pIdx, lIdx, "quantity", v)}
                               className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none ring-ring/0 transition-all focus:ring-2"
